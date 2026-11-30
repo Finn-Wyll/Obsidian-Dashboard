@@ -25,6 +25,48 @@ Built with Tauri 2 (Rust) and React. macOS is the focus; Windows and Linux build
   - Live reload when you edit the same file in Obsidian.
 - **Skins**: *Paper* (default; native, quiet, light and dark) and *Redline* (neon-noir HUD with glitch animations), plus your own.
 
+## iPhone app
+
+The same app runs on iPhone with a phone layout built on Apple's interaction patterns.
+
+**Navigation**
+- A navigation stack with large titles that collapse into a translucent bar.
+- Swipe from the left edge to go back. The screen follows your finger and finishes or cancels based on where the flick is heading.
+
+**Lists and sheets**
+- Inset grouped lists. Swipe a row left to Rename or Delete, or swipe it all the way to delete.
+- Bottom sheets for page info (local graph, backlinks, links, tags), adding blocks and actions. Drag a sheet between half and full height, or flick it closed.
+
+**Writing**
+- A toolbar sits on the keyboard: **+** to add a block, Turn into, To-do, List, Link page, Indent, Outdent, Undo and Hide keyboard.
+- Selecting text switches the toolbar to Bold, Italic, Strikethrough and Highlight.
+- Typing `/` and `[[` works too.
+
+**Graph:** the full graph supports pinch to zoom and drag to pan.
+
+All motion uses springs set the way Apple specifies them (damping ratio and response), with the finger's release velocity handed to the spring, momentum projection and rubber-banding. With Reduce Motion on, everything becomes short cross-fades.
+
+**Using your Obsidian vault on iPhone.** iOS keeps each app's files separate, so Inkwell asks once: tap **Open a vault folder…** and pick it in Files, for example **iCloud Drive → Obsidian → My Vault**. Inkwell remembers the permission, and asks iCloud to download any notes that aren't on the phone yet. Vaults you create in Inkwell live in Files under **On My iPhone → Inkwell**.
+
+**What differs from the Mac:**
+- There's no live file watching. Changes made in Obsidian appear when you return to Inkwell.
+- The Obsidian CLI and Headless don't exist on iOS, so links are updated by Inkwell itself.
+- "Open in Obsidian" switches to the Obsidian app.
+
+**Build for iPhone.** You need a Mac with Xcode.
+
+```bash
+npm run tauri ios init
+```
+
+```bash
+npm run tauri ios dev
+```
+
+Installing on a real device needs your Apple developer team. Set it with `APPLE_DEVELOPMENT_TEAM` or in Xcode. CI builds a Simulator version on every push.
+
+Android is the same code. It still needs an Android version of the folder-access plugin (Storage Access Framework) before it can open vaults outside the app.
+
 ## How the Markdown stays clean
 
 | In the editor | Saved as |
@@ -128,7 +170,9 @@ src/
   lib/skins/      skin registry, motion hooks, Paper + Redline
   lib/backend/    Tauri bridge and the in-browser demo vault
   components/     app UI; components/editor/ is the Notion-style editor
+  mobile/         iPhone layout: navigation stack, sheets, swipe rows, keyboard toolbar, gesture physics
 src-tauri/        Rust: file I/O, watcher, vault discovery, Obsidian CLI + Headless
+  plugins/folder-access/  Swift plugin: pick a vault folder on iOS and keep access to it
 skins/midnight/   example custom skin
 ```
 

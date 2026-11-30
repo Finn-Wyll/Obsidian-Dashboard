@@ -87,6 +87,16 @@ export function NoteEditor({
   // Notion behaviour for callouts and toggles: Enter at the end of the first
   // line continues inside the box; Enter on an empty last line steps out.
   const onKeyDownCapture = (e: React.KeyboardEvent) => {
+    // Tab always stays in the page: indent or outdent when possible, never move focus away.
+    if (e.key === "Tab" && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      if (editor.getExtension(SuggestionMenu)?.shown()) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.shiftKey) {
+        if (editor.canUnnestBlock()) editor.unnestBlock();
+      } else if (editor.canNestBlock()) editor.nestBlock();
+      return;
+    }
     if (e.key !== "Enter" || e.shiftKey || e.metaKey || e.ctrlKey || e.altKey || e.nativeEvent.isComposing) return;
     if (editor.getExtension(SuggestionMenu)?.shown()) return;
     const pm = (editor as unknown as { _tiptapEditor: { state: { selection: { empty: boolean; $from: { parentOffset: number; parent: { content: { size: number } } } } } } })._tiptapEditor.state;

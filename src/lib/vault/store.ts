@@ -1,5 +1,6 @@
 // App state: the open vault, its files and notes, navigation, and every
 // operation that changes the vault.
+import { prefs } from "../prefs";
 import { create } from "zustand";
 import { backend, type FileEntry, type ToolStatus, type VaultInfo } from "../backend";
 import { extractLinks, extractTags, linkTextFor, resolveLink, rewriteLinks } from "./links";
@@ -137,7 +138,7 @@ export const useVault = create<State & Actions>((set, get) => ({
   toasts: [],
   paletteOpen: false,
   settingsOpen: false,
-  inspectorOpen: true,
+  inspectorOpen: prefs().linksPanel,
   expanded: {},
 
   set: (p) => set(p),

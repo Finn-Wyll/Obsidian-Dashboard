@@ -1,3 +1,4 @@
+import { usePrefs } from "../../lib/prefs";
 import "@blocknote/mantine/style.css";
 import { en } from "@blocknote/core/locales";
 import { SuggestionMenu } from "@blocknote/core/extensions";
@@ -73,6 +74,7 @@ export function NoteEditor({
   ) as unknown as Editor;
   if (editorRef) editorRef.current = editor;
   const scheme = useEffectiveScheme();
+  const spellcheck = usePrefs((p) => p.spellcheck);
   const changeRef = useRef(onChange);
   changeRef.current = onChange;
 
@@ -174,7 +176,7 @@ export function NoteEditor({
   };
 
   return (
-    <div onKeyDownCapture={onKeyDownCapture}>
+    <div onKeyDownCapture={onKeyDownCapture} spellCheck={spellcheck}>
     <BlockNoteView
       editor={editor as never}
       theme={scheme}

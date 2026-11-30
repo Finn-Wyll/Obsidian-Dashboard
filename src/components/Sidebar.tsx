@@ -21,6 +21,7 @@ import {
 } from "@phosphor-icons/react";
 import { useLayoutEffect, useMemo, useRef, useState, type MouseEvent as RMouseEvent } from "react";
 import { backend, isTauri } from "../lib/backend";
+import { currentFolder } from "../lib/prefs";
 import { useVault } from "../lib/vault/store";
 import { play } from "../lib/skins/registry";
 import { Popover } from "./ui/Popover";
@@ -244,9 +245,10 @@ export function Sidebar({ onHide }: { onHide: () => void }) {
     setMenu({ x: e.clientX, y: e.clientY, node });
   };
 
-  const newPage = async (folder = "") => {
+  const newPage = async (folder?: string) => {
     const s = useVault.getState();
-    const p = await s.createNote(folder, "Untitled");
+    const here = s.view.kind === "note" ? s.view.path : undefined;
+    const p = await s.createNote(folder ?? currentFolder(here), "Untitled");
     s.navigate({ kind: "note", path: p });
   };
 

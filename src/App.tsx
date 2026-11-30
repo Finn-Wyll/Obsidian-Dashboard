@@ -1,3 +1,4 @@
+import { currentFolder } from "./lib/prefs";
 import { ArrowSquareOut, CaretLeft, CaretRight, SidebarSimple, SquareHalf } from "@phosphor-icons/react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { isTauri } from "./lib/backend";
@@ -183,7 +184,7 @@ export default function App() {
         s.set({ paletteOpen: !s.paletteOpen });
       } else if (k === "n") {
         e.preventDefault();
-        void s.createNote("", "Untitled").then((p) => s.navigate({ kind: "note", path: p }));
+        void s.createNote(currentFolder(s.view.kind === "note" ? s.view.path : undefined), "Untitled").then((p) => s.navigate({ kind: "note", path: p }));
       } else if (k === "g") {
         e.preventDefault();
         s.navigate({ kind: "graph" });

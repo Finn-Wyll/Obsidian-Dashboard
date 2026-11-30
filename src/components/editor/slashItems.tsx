@@ -27,6 +27,7 @@ import {
 import type { JSX } from "react";
 import { backend } from "../../lib/backend";
 import { newBaseYaml } from "../../lib/bases/base";
+import { currentFolder, prefs } from "../../lib/prefs";
 import { linkTarget, useVault } from "../../lib/vault/store";
 import type { Editor } from "./schema";
 import { linkMode } from "./linkMode";
@@ -68,8 +69,7 @@ function currentNote(): string {
 }
 
 function noteFolder(): string {
-  const p = currentNote();
-  return p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : "";
+  return currentFolder(currentNote());
 }
 
 /** Where Obsidian is configured to put new attachments. */
@@ -142,7 +142,7 @@ export function getSlashItems(editor: Editor): SlashItem[] {
       group: "Basic blocks",
       aliases: ["toggle", "collapse", "fold", "details", "dropdown"],
       icon: ic(CaretCircleRight),
-      run: block("callout", { calloutType: "note", rawType: "note", fold: "-", titled: true }),
+      run: () => block("callout", { calloutType: "note", rawType: "note", fold: prefs().toggleCollapsed ? "-" : "+", titled: true })(),
     },
     { id: "quote", title: "Quote", group: "Basic blocks", aliases: ["quote", "blockquote", "citation"], hint: ">", icon: ic(Quotes), run: block("quote") },
     {
@@ -151,7 +151,10 @@ export function getSlashItems(editor: Editor): SlashItem[] {
       group: "Basic blocks",
       aliases: ["callout", "note", "info", "tip", "warning", "admonition", "box"],
       icon: ic(Lightbulb),
-      run: block("callout", { calloutType: "note", rawType: "note", fold: "", titled: false }),
+      run: () => {
+        const p = prefs();
+        block("callout", { calloutType: p.calloutType, rawType: p.calloutType, fold: p.calloutFold, titled: p.calloutTitled || p.calloutFold !== "" })();
+      },
     },
     { id: "divider", title: "Divider", group: "Basic blocks", aliases: ["divider", "hr", "line", "separator", "---"], hint: "---", icon: ic(Minus), run: block("divider") },
     {

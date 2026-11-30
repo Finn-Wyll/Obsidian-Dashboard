@@ -5,6 +5,8 @@ import { allSkins, useSkin } from "../lib/skins/registry";
 import { loadCustomSkins } from "../lib/skins/custom";
 import { useVault } from "../lib/vault/store";
 import { Dialog } from "./ui/Dialog";
+import { usePrefs, type Prefs } from "../lib/prefs";
+import { CALLOUTS } from "./editor/callouts";
 
 export function Settings() {
   const skinId = useSkin((s) => s.skinId);
@@ -76,6 +78,8 @@ export function Settings() {
           ))}
         </div>
 
+        <EditorPrefs />
+
         <h3>Obsidian tools</h3>
         <div className="tool-row">
           {tools.obsidianCli ? <CheckCircle size={18} weight="fill" className="ok" /> : <Warning size={18} />}
@@ -104,5 +108,98 @@ export function Settings() {
         </button>
       </div>
     </Dialog>
+  );
+}
+
+function Row({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <div className="pref-row">
+      <div className="pref-label">
+        <div>{label}</div>
+        {hint && <div className="s">{hint}</div>}
+      </div>
+      <div className="pref-control">{children}</div>
+    </div>
+  );
+}
+
+function Switch<K extends keyof Prefs>({ k, label }: { k: K; label: string }) {
+  const on = usePrefs((p) => p[k]) as boolean;
+  return (
+    <button
+      role="switch"
+      aria-checked={on}
+      aria-label={label}
+      className="switch"
+      onClick={() => usePrefs.getState().setPref(k, !on as Prefs[K])}
+    >
+      <span />
+    </button>
+  );
+}
+
+function Segments<K extends keyof Prefs>({ k, options, label }: { k: K; label: string; options: [Prefs[K], string][] }) {
+  const value = usePrefs((p) => p[k]);
+  return (
+    <div className="segmented" role="group" aria-label={label}>
+      {options.map(([v, t]) => (
+        <button key={String(v)} aria-pressed={value === v} onClick={() => usePrefs.getState().setPref(k, v)}>
+          {t}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function EditorPrefs() {
+  const type = usePrefs((p) => p.calloutType);
+  return (
+    <>
+      <h3>Editor</h3>
+      <div className="pref-group">
+        <Row label="New callouts" hint="The type /callout starts as. You can change it on any callout.">
+          <div className="callout-picker" role="radiogroup" aria-label="Default callout type">
+            {CALLOUTS.map((c) => (
+              <button
+                key={c.type}
+                role="radio"
+                aria-checked={type === c.type}
+                title={c.label}
+                aria-label={c.label}
+                style={{ ["--callout-color" as string]: `var(--c-${c.type}, var(--c-note))` }}
+                onClick={() => usePrefs.getState().setPref("calloutType", c.type)}
+              >
+                <c.icon size={16} weight="bold" />
+              </button>
+            ))}
+          </div>
+        </Row>
+        <Row label="Callout title" hint="Start callouts with a title line, like > [!note] Title.">
+          <Switch k="calloutTitled" label="Callout title" />
+        </Row>
+        <Row label="Callouts can fold" hint="Foldable callouts get a chevron, and Obsidian remembers it with + or −.">
+          <Segments k="calloutFold" label="Callout folding" options={[["", "No"], ["+", "Open"], ["-", "Closed"]]} />
+        </Row>
+        <Row label="Toggles start collapsed">
+          <Switch k="toggleCollapsed" label="Toggles start collapsed" />
+        </Row>
+        <Row label="Check spelling">
+          <Switch k="spellcheck" label="Check spelling" />
+        </Row>
+      </div>
+
+      <h3>Pages and vaults</h3>
+      <div className="pref-group">
+        <Row label="New pages go in" hint="For New page and ⌘N when no folder is picked.">
+          <Segments k="newPageIn" label="New pages go in" options={[["current", "Current folder"], ["root", "Vault root"]]} />
+        </Row>
+        <Row label="Show links panel" hint="The graph and backlinks beside each page, on wider windows.">
+          <Switch k="linksPanel" label="Show links panel" />
+        </Row>
+        <Row label="Skip the vault dashboard" hint="Open the last vault straight away when Inkwell starts.">
+          <Switch k="reopenLastVault" label="Skip the vault dashboard" />
+        </Row>
+      </div>
+    </>
   );
 }

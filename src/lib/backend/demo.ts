@@ -1,3 +1,4 @@
+import { shareOrDownload } from "./download";
 // In-memory vault used when the UI runs in a plain browser (development,
 // screenshots, tests). Behaves like the native backend, minus the disk.
 import type { Backend, FileEntry, VaultInfo } from "./types";
@@ -69,6 +70,7 @@ export const demoBackend: Backend = {
     addParents(path);
     return mtime;
   },
+  saveFile: (name, bytes, mime) => shareOrDownload(name, bytes, mime),
   async writeBinary(_root, path) {
     files.set(path, { content: "", mtime: (clock += 1000) });
     addParents(path);

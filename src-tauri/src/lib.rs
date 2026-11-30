@@ -368,6 +368,33 @@ fn write_binary(root: String, path: String, bytes: Vec<u8>) -> CmdResult<()> {
     fs::write(dst, bytes).map_err(err)
 }
 
+/// Export: asks where to save with the system Save panel, then writes the file.
+/// The path never comes from the webview, so a page can't write anywhere else.
+/// Returns false when the user cancels.
+#[cfg(desktop)]
+#[tauri::command]
+async fn save_export(app: tauri::AppHandle, name: String, bytes: Vec<u8>) -> CmdResult<bool> {
+    use tauri_plugin_dialog::DialogExt;
+    let ext = Path::new(&name).extension().and_then(|e| e.to_str()).unwrap_or("").to_string();
+    let mut dialog = app.dialog().file().set_file_name(&name);
+    if !ext.is_empty() {
+        dialog = dialog.add_filter(ext.to_uppercase(), &[ext.as_str()]);
+    }
+    let Some(picked) = dialog.blocking_save_file() else {
+        return Ok(false);
+    };
+    let path = picked.into_path().map_err(err)?;
+    fs::write(path, bytes).map_err(err)?;
+    Ok(true)
+}
+
+/// On iPhone and iPad exports go through the share sheet in the webview instead.
+#[cfg(mobile)]
+#[tauri::command]
+async fn save_export(_name: String, _bytes: Vec<u8>) -> CmdResult<bool> {
+    Err("Use the share sheet to export on this device.".into())
+}
+
 /// Reads a file from the vault's `.obsidian` folder (graph.json, app.json, …).
 #[tauri::command]
 fn read_config(root: String, name: String) -> Option<String> {
@@ -674,6 +701,7 @@ pub fn run() {
             trash_path,
             copy_into,
             write_binary,
+            save_export,
             read_config,
             watch_vault,
             tool_status,

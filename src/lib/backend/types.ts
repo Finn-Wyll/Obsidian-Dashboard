@@ -54,6 +54,8 @@ export interface Backend {
   obsidianCli(args: string[], cwd?: string): Promise<RunOutput>;
   headless(args: string[]): Promise<RunOutput>;
   openUrl(url: string): Promise<void>;
+  /** Hand a file to the user: Save panel on desktop, share sheet on phones, download in a browser. False if cancelled. */
+  saveFile(name: string, bytes: Uint8Array, mime: string): Promise<boolean>;
 
   /** Folder holding user skins (created if missing). */
   skinsDir(): Promise<string | null>;

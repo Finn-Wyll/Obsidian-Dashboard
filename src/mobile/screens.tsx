@@ -1,4 +1,5 @@
 import {
+  DownloadSimple,
   ArrowSquareOut,
   CaretRight,
   Database,
@@ -30,6 +31,8 @@ import { Sheet } from "./Sheet";
 import { SwipeRow } from "./SwipeRow";
 import { KeyboardToolbar } from "./KeyboardToolbar";
 import { BlockDrag } from "./BlockDrag";
+import { EXPORTS, exportNote, importFiles, pickImport } from "../lib/exchange/io";
+import { EXPORT_ICONS } from "../components/ExportMenu";
 
 const VISIBLE = /\.(md|base)$/i;
 
@@ -206,6 +209,19 @@ export function BrowseScreen({ folder, backLabel }: { folder: string; backLabel:
               <span className="m-cell-icon"><FolderPlus size={21} /></span>
               <span className="m-cell-title">New folder</span>
             </button>
+            <button
+              className="m-cell"
+              onClick={() => {
+                setMore(false);
+                void pickImport()
+                  .then((f) => importFiles(f, folder))
+                  .then((ps) => ps.length === 1 && useVault.getState().navigate({ kind: "note", path: ps[0] }));
+              }}
+            >
+              <span className="m-cell-icon"><DownloadSimple size={21} /></span>
+              <span className="m-cell-title">Import files</span>
+              <span className="m-cell-hint">Markdown, Word, text</span>
+            </button>
             <button className="m-cell" onClick={() => (setMore(false), void useVault.getState().openInObsidian(folder || undefined))}>
               <span className="m-cell-icon"><ArrowSquareOut size={21} /></span>
               <span className="m-cell-title">Open in Obsidian</span>
@@ -339,6 +355,23 @@ export function PageScreen({ path, backLabel }: { path: string; backLabel: strin
               <span className="m-cell-title">Move to trash</span>
             </button>
           </div>
+          {/\.md$/i.test(path) && (
+            <>
+              <div className="m-group-label">Export as</div>
+              <div className="m-group">
+                {EXPORTS.map((f) => {
+                  const Icon = EXPORT_ICONS[f.id];
+                  return (
+                    <button key={f.id} className="m-cell" onClick={() => (setMore(false), void exportNote(path, f.id))}>
+                      <span className="m-cell-icon"><Icon size={21} /></span>
+                      <span className="m-cell-title">{f.label}</span>
+                      <span className="m-cell-hint">.{f.id}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          )}
         </Sheet>
       )}
     </Screen>

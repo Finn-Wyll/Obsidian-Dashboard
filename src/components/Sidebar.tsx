@@ -1,4 +1,5 @@
 import {
+  DownloadSimple,
   ArrowSquareOut,
   CaretRight,
   CaretUpDown,
@@ -22,6 +23,8 @@ import {
 import { useLayoutEffect, useMemo, useRef, useState, type MouseEvent as RMouseEvent } from "react";
 import { backend, isTauri } from "../lib/backend";
 import { currentFolder } from "../lib/prefs";
+import { EXPORTS, exportNote, importFiles, pickImport } from "../lib/exchange/io";
+import { EXPORT_ICONS } from "./ExportMenu";
 import { useVault } from "../lib/vault/store";
 import { play } from "../lib/skins/registry";
 import { Popover } from "./ui/Popover";
@@ -355,6 +358,19 @@ export function Sidebar({ onHide }: { onHide: () => void }) {
                   <span className="icon"><FolderPlus size={17} /></span>
                   <span className="title">New folder</span>
                 </button>
+                <button
+                  className="menu-item"
+                  onClick={() => {
+                    const folder = menu.node?.path ?? "";
+                    setMenu(null);
+                    void pickImport()
+                      .then((f) => importFiles(f, folder))
+                      .then((ps) => ps.length === 1 && useVault.getState().navigate({ kind: "note", path: ps[0] }));
+                  }}
+                >
+                  <span className="icon"><DownloadSimple size={17} /></span>
+                  <span className="title">Import files…</span>
+                </button>
               </>
             )}
             {menu.node && (
@@ -364,6 +380,21 @@ export function Sidebar({ onHide }: { onHide: () => void }) {
                   <span className="icon"><PencilSimple size={17} /></span>
                   <span className="title">Rename</span>
                 </button>
+                {/\.md$/i.test(menu.node.path) && (
+                  <>
+                    <div className="menu-sep" />
+                    {EXPORTS.map((f) => {
+                      const Icon = EXPORT_ICONS[f.id];
+                      return (
+                        <button key={f.id} className="menu-item" onClick={() => (setMenu(null), void exportNote(menu.node!.path, f.id))}>
+                          <span className="icon"><Icon size={17} /></span>
+                          <span className="title">Export as {f.label}</span>
+                        </button>
+                      );
+                    })}
+                    <div className="menu-sep" />
+                  </>
+                )}
                 <button className="menu-item" onClick={() => (setMenu(null), void useVault.getState().openInObsidian(menu.node!.path))}>
                   <span className="icon"><ArrowSquareOut size={17} /></span>
                   <span className="title">Open in Obsidian</span>

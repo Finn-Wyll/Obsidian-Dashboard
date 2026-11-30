@@ -73,7 +73,7 @@ function noteFolder(): string {
 }
 
 /** Where Obsidian is configured to put new attachments. */
-async function attachmentFolder(): Promise<string> {
+export async function attachmentFolder(): Promise<string> {
   const v = useVault.getState().vault;
   if (!v) return "";
   try {

@@ -1,3 +1,7 @@
+import { DownloadSimple } from "@phosphor-icons/react";
+import { EXPORTS, exportNote, importFiles, pickImport } from "../lib/exchange/io";
+import { currentFolder } from "../lib/prefs";
+import { EXPORT_ICONS } from "./ExportMenu";
 import { Database, FilePlus, FileText, Graph, MagnifyingGlass } from "@phosphor-icons/react";
 import { useLayoutEffect, useMemo, useRef, useState, type JSX } from "react";
 import { splitFrontmatter } from "../lib/markdown/note";
@@ -68,6 +72,26 @@ export function CommandPalette() {
     if (!query || "graph".startsWith(query)) {
       out.push({ key: "graph", title: "Open graph view", icon: <Graph size={18} />, run: () => s.navigate({ kind: "graph" }) });
     }
+    const commands: Result[] = [
+      {
+        key: "import",
+        title: "Import files…",
+        sub: "Markdown, Word or plain text",
+        icon: <DownloadSimple size={18} />,
+        run: async () => {
+          const ps = await importFiles(await pickImport(), currentFolder(s.view.kind === "note" ? s.view.path : undefined));
+          if (ps.length === 1) s.navigate({ kind: "note", path: ps[0] });
+        },
+      },
+    ];
+    if (s.view.kind === "note" && /\.md$/i.test(s.view.path)) {
+      const path = s.view.path;
+      for (const f of EXPORTS) {
+        const Icon = EXPORT_ICONS[f.id];
+        commands.push({ key: `export-${f.id}`, title: `Export page as ${f.label}`, sub: f.hint, icon: <Icon size={18} />, run: () => void exportNote(path, f.id) });
+      }
+    }
+    if (query) out.push(...commands.filter((c) => c.title.toLowerCase().includes(query)));
     return out;
   }, [q, notes]);
 

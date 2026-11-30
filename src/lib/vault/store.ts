@@ -108,7 +108,7 @@ function relink(notes: Record<string, Note>, paths: string[]) {
   return out;
 }
 
-function uniqueName(existing: Set<string>, folder: string, base: string, ext: string) {
+export function uniqueName(existing: Set<string>, folder: string, base: string, ext: string) {
   const prefix = folder ? folder + "/" : "";
   let candidate = `${prefix}${base}${ext}`;
   for (let i = 1; existing.has(candidate.toLowerCase()); i++) candidate = `${prefix}${base} ${i}${ext}`;

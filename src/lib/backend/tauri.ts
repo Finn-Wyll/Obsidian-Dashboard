@@ -3,6 +3,7 @@ import { listen } from "@tauri-apps/api/event";
 import { open } from "@tauri-apps/plugin-dialog";
 import type { Backend, FileEntry, NoteContent, RunOutput, ToolStatus, VaultInfo } from "./types";
 import { isTouchDevice } from "../platform";
+import { shareOrDownload } from "./download";
 
 type Folder = { path: string; name: string };
 
@@ -75,4 +76,6 @@ export const tauriBackend: Backend = {
   skinsDir: () => invoke<string>("skins_dir"),
   listCustomSkins: () => invoke<{ id: string; manifest: string; css: string }[]>("list_custom_skins"),
   reveal: (path) => invoke("reveal", { path }),
+  saveFile: (name, bytes, mime) =>
+    isTouchDevice ? shareOrDownload(name, bytes, mime) : invoke<boolean>("save_export", { name, bytes: Array.from(bytes) }),
 };

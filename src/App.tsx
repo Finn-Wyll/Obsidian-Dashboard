@@ -9,6 +9,7 @@ import { CommandPalette } from "./components/CommandPalette";
 import { GraphView } from "./components/GraphView";
 import { Home } from "./components/Home";
 import { Inspector } from "./components/Inspector";
+import { ExportMenu } from "./components/ExportMenu";
 import { NotePage, saveState } from "./components/NotePage";
 import { Settings } from "./components/Settings";
 import { Sidebar } from "./components/Sidebar";
@@ -105,6 +106,7 @@ function Toolbar({ sidebar, toggleSidebar }: { sidebar: boolean; toggleSidebar: 
       {view.kind === "note" && (
         <>
           <SaveIndicator />
+          {/\.md$/i.test(view.path) && <ExportMenu path={view.path} />}
           <button className="text-btn no-drag" onClick={() => void useVault.getState().openInObsidian(view.path)} title="Open this page in Obsidian">
             <ArrowSquareOut size={15} /> Obsidian
           </button>

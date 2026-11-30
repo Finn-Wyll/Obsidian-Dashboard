@@ -24,7 +24,8 @@ export function NotePage({ path }: { path: string }) {
   const editorRef = useRef<Editor | null>(null);
 
   // Parse once per open (and again when the file changes outside the app).
-  const parsed = useMemo(() => (note ? parseNote(note.content) : null), [path, external, note === undefined]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A rename keeps this component (and the editor) alive; only re-parse for outside edits.
+  const parsed = useMemo(() => (note ? parseNote(note.content) : null), [external, note === undefined]); // eslint-disable-line react-hooks/exhaustive-deps
   const baseline = useMemo(() => (parsed ? serializeBody(parsed.blocks) : ""), [parsed]);
 
   const fm = useRef({ raw: parsed?.frontmatterRaw ?? "", props: parsed?.properties ?? {} });
@@ -40,7 +41,7 @@ export function NotePage({ path }: { path: string }) {
 
   useLayoutEffect(() => {
     void play("pageIn", pageRef.current);
-  }, [path]);
+  }, []);
 
   const flush = () => {
     window.clearTimeout(timer.current);
@@ -48,7 +49,7 @@ export function NotePage({ path }: { path: string }) {
     const content = compose(fm.current.raw, body.current);
     void useVault
       .getState()
-      .saveNote(path, content)
+      .saveNote(pathRef.current, content)
       .then(() => setSaveState("Saved"));
   };
   const schedule = () => {
@@ -57,7 +58,9 @@ export function NotePage({ path }: { path: string }) {
     timer.current = window.setTimeout(flush, 350);
   };
   // Never lose the last keystrokes when switching notes.
-  useEffect(() => () => void (timer.current !== undefined && flush()), [path]); // eslint-disable-line react-hooks/exhaustive-deps
+  const pathRef = useRef(path);
+  pathRef.current = path;
+  useEffect(() => () => void (timer.current !== undefined && flush()), []); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!note || !parsed) return <div className="page muted">This note is no longer in the vault.</div>;
 
@@ -100,7 +103,7 @@ export function NotePage({ path }: { path: string }) {
           )
         )}
       </div>
-      <NoteEditor key={`${path}#${external}`} path={path} blocks={parsed.blocks} onChange={onBody} editorRef={editorRef} />
+      <NoteEditor key={external} path={path} blocks={parsed.blocks} onChange={onBody} editorRef={editorRef} />
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import "@blocknote/mantine/style.css";
 import { en } from "@blocknote/core/locales";
+import { SuggestionMenu } from "@blocknote/core/extensions";
 import { BlockNoteView } from "@blocknote/mantine";
 import { FormattingToolbarController, SideMenuController, SuggestionMenuController, useCreateBlockNote } from "@blocknote/react";
 import { useEffect, useMemo, useRef } from "react";
@@ -54,7 +55,8 @@ export function NoteEditor({
   onChange: (markdown: string) => void;
   editorRef?: React.MutableRefObject<Editor | null>;
 }) {
-  const initial = useMemo(() => (blocks.length ? (blocks as never) : undefined), [path]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Mounted once per page (the parent re-keys it for outside edits).
+  const initial = useMemo(() => (blocks.length ? (blocks as never) : undefined), []); // eslint-disable-line react-hooks/exhaustive-deps
   const editor = useCreateBlockNote(
     {
       schema,
@@ -64,7 +66,7 @@ export function NoteEditor({
       tables: { headers: true, splitCells: false, cellBackgroundColor: false, cellTextColor: false },
       animations: true,
     },
-    [path],
+    [],
   ) as unknown as Editor;
   if (editorRef) editorRef.current = editor;
   const scheme = useSkin((s) => s.scheme);
@@ -78,6 +80,37 @@ export function NoteEditor({
   }, [editor]);
 
   const slashItems = useMemo(() => getSlashItems(editor), [editor]);
+
+  // Notion behaviour for callouts and toggles: Enter at the end of the first
+  // line continues inside the box; Enter on an empty last line steps out.
+  const onKeyDownCapture = (e: React.KeyboardEvent) => {
+    if (e.key !== "Enter" || e.shiftKey || e.metaKey || e.ctrlKey || e.altKey || e.nativeEvent.isComposing) return;
+    if (editor.getExtension(SuggestionMenu)?.shown()) return;
+    const pm = (editor as unknown as { _tiptapEditor: { state: { selection: { empty: boolean; $from: { parentOffset: number; parent: { content: { size: number } } } } } } })._tiptapEditor.state;
+    const sel = pm.selection;
+    if (!sel.empty) return;
+    const atEnd = sel.$from.parentOffset === sel.$from.parent.content.size;
+    const block = editor.getTextCursorPosition().block as unknown as { id: string; type: string; content: unknown[]; children: { id: string }[] };
+    if (block.type === "callout" && atEnd) {
+      e.preventDefault();
+      e.stopPropagation();
+      const fresh = { type: "paragraph", content: [] } as never;
+      if (block.children.length) editor.insertBlocks([fresh], block.children[0] as never, "before");
+      else editor.updateBlock(block as never, { children: [fresh] } as never);
+      const updated = editor.getBlock(block.id) as unknown as { children: { id: string }[] };
+      editor.setTextCursorPosition(updated.children[0] as never, "start");
+      return;
+    }
+    const parent = editor.getParentBlock(block as never) as unknown as { id: string; type: string; children: { id: string }[] } | undefined;
+    const empty = block.type === "paragraph" && Array.isArray(block.content) && block.content.length === 0 && !block.children.length;
+    if (parent?.type === "callout" && empty && parent.children[parent.children.length - 1]?.id === block.id) {
+      e.preventDefault();
+      e.stopPropagation();
+      editor.removeBlocks([block as never]);
+      const [added] = editor.insertBlocks([{ type: "paragraph", content: [] } as never], parent as never, "after");
+      editor.setTextCursorPosition(added as never, "start");
+    }
+  };
 
   const getLinkItems = async (query: string): Promise<LinkItem[]> => {
     markSuggestEmpty(query);
@@ -128,6 +161,7 @@ export function NoteEditor({
   };
 
   return (
+    <div onKeyDownCapture={onKeyDownCapture}>
     <BlockNoteView
       editor={editor as never}
       theme={scheme === "system" ? undefined : scheme}
@@ -163,5 +197,6 @@ export function NoteEditor({
         onItemClick={(item: LinkItem) => item.onItemClick()}
       />
     </BlockNoteView>
+    </div>
   );
 }

@@ -13,7 +13,10 @@ export type Note = {
   tags: string[];
 };
 
-export type View = { kind: "home" } | { kind: "note"; path: string } | { kind: "graph" };
+/** `id` stays the same when the open page is renamed, so the editor keeps focus. */
+export type View = { kind: "home" } | { kind: "note"; path: string; id?: number } | { kind: "graph" };
+
+let viewId = 1;
 
 export type Toast = { id: number; message: string; action?: { label: string; run: () => void }; tone?: "error" };
 
@@ -182,7 +185,8 @@ export const useVault = create<State & Actions>((set, get) => ({
   navigate(view, opts) {
     const { history, historyIndex } = get();
     const current = history[historyIndex];
-    if (JSON.stringify(current) === JSON.stringify(view)) return;
+    if (current.kind === view.kind && (view.kind !== "note" || (current as { path: string }).path === view.path)) return;
+    if (view.kind === "note" && view.id === undefined) view = { ...view, id: viewId++ };
     if (opts?.replace) {
       const h = [...history];
       h[historyIndex] = view;
@@ -322,13 +326,13 @@ export const useVault = create<State & Actions>((set, get) => ({
       }
     }
     notes = relink(notes, after);
-    const view = get().view;
     const history = get().history.map((h) => (h.kind === "note" ? { ...h, path: moved(h.path) } : h));
+    const current = get().view;
     set({
       notes,
       backlinks: computeBacklinks(notes),
       history,
-      view: view.kind === "note" ? { kind: "note", path: moved(view.path) } : view,
+      view: current.kind === "note" ? { ...current, path: moved(current.path) } : current,
     });
     return to;
   },

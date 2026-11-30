@@ -34,7 +34,8 @@ export const CalloutBlock = createReactBlockSpec(
     render: ({ block, editor, contentRef }) => {
       const def = calloutDef(block.props.calloutType);
       const Icon = def.icon;
-      const [open, setOpen] = useState(block.props.fold !== "-");
+      // Collapsed callouts open while you are filling them in (no body yet).
+      const [open, setOpen] = useState(block.props.fold !== "-" || !block.children?.length);
       const [menu, setMenu] = useState<HTMLElement | null>(null);
       const foldable = block.props.fold === "+" || block.props.fold === "-";
       return (

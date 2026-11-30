@@ -271,7 +271,14 @@ function tableToMarkdown(table: TableContent | undefined): string {
   return [line(head), "| " + Array(width).fill("---").join(" | ") + " |", ...body.map(line)].join("\n");
 }
 
-export function blocksToMarkdown(blocks: Block[]): string {
+function isEmptyParagraph(b: Block) {
+  return b.type === "paragraph" && !b.children?.length && inlineToMarkdown(inlineContent(b)).trim() === "";
+}
+
+export function blocksToMarkdown(input: Block[]): string {
+  // Markdown can't store runs of blank lines; empty paragraphs between blocks
+  // (the "press Enter for space" habit) are dropped rather than saved as noise.
+  const blocks = input.filter((b) => !isEmptyParagraph(b));
   const parts: string[] = [];
   let number = 0;
   let prev: Block | undefined;

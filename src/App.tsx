@@ -110,7 +110,7 @@ function Workspace() {
   const view = useVault((s) => s.view);
   const inspector = useVault((s) => s.inspectorOpen);
   const ref = useRef<HTMLDivElement>(null);
-  const key = view.kind === "note" ? view.path : view.kind;
+  const key = view.kind === "note" ? (view.id ?? view.path) : view.kind;
   useLayoutEffect(() => {
     ref.current?.scrollTo({ top: 0 });
     if (view.kind !== "note") void play("pageIn", ref.current?.firstElementChild as HTMLElement);
@@ -120,7 +120,7 @@ function Workspace() {
   return (
     <div className="workspace" style={view.kind === "note" && inspector ? undefined : { gridTemplateColumns: "minmax(0,1fr)" }}>
       <div className="scroller" ref={ref}>
-        {view.kind === "note" ? <NotePage key={view.path} path={view.path} /> : <Home />}
+        {view.kind === "note" ? <NotePage key={view.id ?? view.path} path={view.path} /> : <Home />}
       </div>
       {view.kind === "note" && inspector && /\.md$/i.test(view.path) && <Inspector path={view.path} />}
     </div>

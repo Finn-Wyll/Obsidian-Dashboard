@@ -61,6 +61,31 @@ describe("parsing into blocks", () => {
   });
 });
 
+describe("serializing editor output", () => {
+  it("drops empty paragraphs between blocks", () => {
+    expect(
+      blocksToMarkdown([
+        { type: "paragraph", content: [{ type: "text", text: "a", styles: {} }] },
+        { type: "paragraph", content: [] },
+        { type: "paragraph", content: [] },
+        { type: "paragraph", content: [{ type: "text", text: "b", styles: {} }] },
+      ]),
+    ).toBe("a\n\nb");
+  });
+  it("puts callout children inside the callout", () => {
+    expect(
+      blocksToMarkdown([
+        {
+          type: "callout",
+          props: { calloutType: "note", rawType: "note", fold: "-", titled: true },
+          content: [{ type: "text", text: "Details", styles: {} }],
+          children: [{ type: "paragraph", content: [{ type: "text", text: "Body", styles: {} }] }],
+        },
+      ]),
+    ).toBe("> [!note]- Details\n> Body");
+  });
+});
+
 describe("notes", () => {
   it("keeps frontmatter verbatim when untouched", () => {
     const src = "---\ntitle: X # comment\ntags:\n  - a\n---\nBody\n";

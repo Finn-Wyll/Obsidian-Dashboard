@@ -5,6 +5,8 @@ import { useVault } from "../lib/vault/store";
 import { GraphCanvas } from "./GraphCanvas";
 import { useGraphSettings } from "./GraphView";
 
+const NONE: string[] = [];
+
 function snippet(content: string, target: string): string {
   const name = target.split("/").pop()!.replace(/\.md$/i, "").toLowerCase();
   const body = splitFrontmatter(content).body;
@@ -15,7 +17,7 @@ function snippet(content: string, target: string): string {
 /** Right-hand panel: local graph, backlinks, outgoing links and tags for the open note. */
 export function Inspector({ path }: { path: string }) {
   const notes = useVault((s) => s.notes);
-  const backlinks = useVault((s) => s.backlinks[path] ?? []);
+  const backlinks = useVault((s) => s.backlinks[path] ?? NONE);
   const navigate = useVault((s) => s.navigate);
   const [settings] = useGraphSettings();
   const [depth, setDepth] = useState(1);

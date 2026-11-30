@@ -1,0 +1,563 @@
+//! Native side of Inkwell.
+//!
+//! A vault is just a folder of Markdown files, so most work here is plain file
+//! I/O scoped to the vault root. On top of that we:
+//! - discover the vaults Obsidian already knows about (its `obsidian.json`),
+//! - watch the vault so edits made in Obsidian show up live,
+//! - shell out to the official `obsidian` CLI (link-safe rename/move/delete,
+//!   open in Obsidian) and to Obsidian Headless `ob` (Sync), when installed.
+
+use serde::Serialize;
+use std::{
+    fs,
+    io::Read,
+    path::{Component, Path, PathBuf},
+    process::{Command, Stdio},
+    sync::Mutex,
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
+};
+use tauri::{Emitter, Manager, State};
+
+type CmdResult<T> = Result<T, String>;
+
+fn err<E: std::fmt::Display>(e: E) -> String {
+    e.to_string()
+}
+
+// ---------------------------------------------------------------------------
+// Paths
+
+/// Join a vault-relative path onto the root, refusing anything that escapes it.
+fn resolve(root: &str, rel: &str) -> CmdResult<PathBuf> {
+    let rel_path = Path::new(rel);
+    for c in rel_path.components() {
+        match c {
+            Component::Normal(_) | Component::CurDir => {}
+            _ => return Err(format!("Path escapes the vault: {rel}")),
+        }
+    }
+    Ok(Path::new(root).join(rel_path))
+}
+
+fn rel_string(root: &Path, p: &Path) -> String {
+    p.strip_prefix(root)
+        .unwrap_or(p)
+        .components()
+        .map(|c| c.as_os_str().to_string_lossy().into_owned())
+        .collect::<Vec<_>>()
+        .join("/")
+}
+
+fn mtime_ms(meta: &fs::Metadata) -> u64 {
+    meta.modified()
+        .ok()
+        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0)
+}
+
+fn is_hidden(name: &str) -> bool {
+    name.starts_with('.')
+}
+
+// ---------------------------------------------------------------------------
+// Vault discovery
+
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+struct VaultInfo {
+    id: String,
+    name: String,
+    path: String,
+    last_opened: Option<u64>,
+}
+
+fn obsidian_config_files() -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    if let Some(cfg) = dirs::config_dir() {
+        out.push(cfg.join("obsidian").join("obsidian.json"));
+    }
+    if let Some(home) = dirs::home_dir() {
+        // Flatpak and Snap installs on Linux.
+        out.push(home.join(".var/app/md.obsidian.Obsidian/config/obsidian/obsidian.json"));
+        out.push(home.join("snap/obsidian/current/.config/obsidian/obsidian.json"));
+    }
+    out
+}
+
+fn vault_info(path: &Path, id: String, last_opened: Option<u64>) -> VaultInfo {
+    VaultInfo {
+        id,
+        name: path
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_else(|| path.to_string_lossy().into_owned()),
+        path: path.to_string_lossy().into_owned(),
+        last_opened,
+    }
+}
+
+#[tauri::command]
+fn known_vaults() -> Vec<VaultInfo> {
+    let mut vaults: Vec<VaultInfo> = Vec::new();
+    for file in obsidian_config_files() {
+        let Ok(text) = fs::read_to_string(&file) else { continue };
+        let Ok(json) = serde_json::from_str::<serde_json::Value>(&text) else { continue };
+        let Some(map) = json.get("vaults").and_then(|v| v.as_object()) else { continue };
+        for (id, v) in map {
+            let Some(path) = v.get("path").and_then(|p| p.as_str()) else { continue };
+            let p = PathBuf::from(path);
+            if !p.is_dir() || vaults.iter().any(|x| x.path == path) {
+                continue;
+            }
+            vaults.push(vault_info(&p, id.clone(), v.get("ts").and_then(|t| t.as_u64())));
+        }
+    }
+    vaults.sort_by(|a, b| b.last_opened.cmp(&a.last_opened));
+    vaults
+}
+
+fn allow_assets(app: &tauri::AppHandle, root: &Path) {
+    // Lets the webview show images and attachments from this vault.
+    let _ = app.asset_protocol_scope().allow_directory(root, true);
+}
+
+#[tauri::command]
+fn open_vault(app: tauri::AppHandle, path: String) -> CmdResult<VaultInfo> {
+    let p = PathBuf::from(&path);
+    if !p.is_dir() {
+        return Err(format!("Folder not found: {path}"));
+    }
+    allow_assets(&app, &p);
+    Ok(vault_info(&p, path.clone(), None))
+}
+
+#[tauri::command]
+fn create_vault(app: tauri::AppHandle, parent: String, name: String) -> CmdResult<VaultInfo> {
+    let name = name.trim();
+    if name.is_empty() || name.contains(['/', '\\']) {
+        return Err("Choose a vault name without slashes.".into());
+    }
+    let root = PathBuf::from(parent).join(name);
+    if root.exists() {
+        return Err(format!("A folder named “{name}” already exists there."));
+    }
+    fs::create_dir_all(root.join(".obsidian")).map_err(err)?;
+    fs::write(root.join(".obsidian").join("app.json"), "{}\n").map_err(err)?;
+    allow_assets(&app, &root);
+    let path = root.to_string_lossy().into_owned();
+    Ok(vault_info(&root, path, None))
+}
+
+// ---------------------------------------------------------------------------
+// Files
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct FileEntry {
+    path: String,
+    name: String,
+    kind: &'static str,
+    mtime: u64,
+    size: u64,
+}
+
+#[tauri::command]
+async fn list_files(root: String) -> CmdResult<Vec<FileEntry>> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let root_path = PathBuf::from(&root);
+        let mut out = Vec::new();
+        let walker = walkdir::WalkDir::new(&root_path)
+            .min_depth(1)
+            .into_iter()
+            .filter_entry(|e| !is_hidden(&e.file_name().to_string_lossy()));
+        for entry in walker.flatten() {
+            let Ok(meta) = entry.metadata() else { continue };
+            out.push(FileEntry {
+                path: rel_string(&root_path, entry.path()),
+                name: entry.file_name().to_string_lossy().into_owned(),
+                kind: if meta.is_dir() { "folder" } else { "file" },
+                mtime: mtime_ms(&meta),
+                size: meta.len(),
+            });
+        }
+        Ok(out)
+    })
+    .await
+    .map_err(err)?
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct NoteContent {
+    path: String,
+    content: String,
+    mtime: u64,
+}
+
+/// Every Markdown and Base file in the vault, for the link index and search.
+#[tauri::command]
+async fn read_notes(root: String) -> CmdResult<Vec<NoteContent>> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let root_path = PathBuf::from(&root);
+        let mut out = Vec::new();
+        let walker = walkdir::WalkDir::new(&root_path)
+            .min_depth(1)
+            .into_iter()
+            .filter_entry(|e| !is_hidden(&e.file_name().to_string_lossy()));
+        for entry in walker.flatten() {
+            let p = entry.path();
+            let ext = p.extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase();
+            if ext != "md" && ext != "base" {
+                continue;
+            }
+            let Ok(meta) = entry.metadata() else { continue };
+            if meta.len() > 4 * 1024 * 1024 {
+                continue;
+            }
+            let Ok(content) = fs::read_to_string(p) else { continue };
+            out.push(NoteContent { path: rel_string(&root_path, p), content, mtime: mtime_ms(&meta) });
+        }
+        Ok(out)
+    })
+    .await
+    .map_err(err)?
+}
+
+#[tauri::command]
+fn read_text(root: String, path: String) -> CmdResult<String> {
+    fs::read_to_string(resolve(&root, &path)?).map_err(err)
+}
+
+/// Atomic write: a crash mid-save never leaves a half-written note.
+#[tauri::command]
+fn write_text(root: String, path: String, content: String) -> CmdResult<u64> {
+    let target = resolve(&root, &path)?;
+    if let Some(parent) = target.parent() {
+        fs::create_dir_all(parent).map_err(err)?;
+    }
+    let tmp = target.with_file_name(format!(
+        ".{}.inkwell-tmp",
+        target.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
+    ));
+    fs::write(&tmp, content.as_bytes()).map_err(err)?;
+    fs::rename(&tmp, &target).map_err(err)?;
+    Ok(fs::metadata(&target).map(|m| mtime_ms(&m)).unwrap_or(0))
+}
+
+#[tauri::command]
+fn create_folder(root: String, path: String) -> CmdResult<()> {
+    fs::create_dir_all(resolve(&root, &path)?).map_err(err)
+}
+
+#[tauri::command]
+fn rename_path(root: String, from: String, to: String) -> CmdResult<()> {
+    let src = resolve(&root, &from)?;
+    let dst = resolve(&root, &to)?;
+    if dst.exists() && src.to_string_lossy().to_lowercase() != dst.to_string_lossy().to_lowercase() {
+        return Err(format!("“{to}” already exists."));
+    }
+    if let Some(parent) = dst.parent() {
+        fs::create_dir_all(parent).map_err(err)?;
+    }
+    fs::rename(src, dst).map_err(err)
+}
+
+/// Same behaviour as Obsidian's "Move to Obsidian trash": `<vault>/.trash`.
+/// Returns the trash-relative path so the move can be undone.
+#[tauri::command]
+fn trash_path(root: String, path: String) -> CmdResult<String> {
+    let src = resolve(&root, &path)?;
+    let trash = PathBuf::from(&root).join(".trash");
+    fs::create_dir_all(&trash).map_err(err)?;
+    let name = src.file_name().ok_or("Nothing to delete")?.to_string_lossy().into_owned();
+    let mut dst = trash.join(&name);
+    let mut n = 1;
+    while dst.exists() {
+        let (stem, ext) = match name.rsplit_once('.') {
+            Some((s, e)) if !s.is_empty() => (s.to_string(), format!(".{e}")),
+            _ => (name.clone(), String::new()),
+        };
+        dst = trash.join(format!("{stem} {n}{ext}"));
+        n += 1;
+    }
+    fs::rename(&src, &dst).map_err(err)?;
+    Ok(rel_string(Path::new(&root), &dst))
+}
+
+#[tauri::command]
+fn copy_into(root: String, source: String, path: String) -> CmdResult<()> {
+    let dst = resolve(&root, &path)?;
+    if let Some(parent) = dst.parent() {
+        fs::create_dir_all(parent).map_err(err)?;
+    }
+    fs::copy(source, dst).map(|_| ()).map_err(err)
+}
+
+#[tauri::command]
+fn write_binary(root: String, path: String, bytes: Vec<u8>) -> CmdResult<()> {
+    let dst = resolve(&root, &path)?;
+    if let Some(parent) = dst.parent() {
+        fs::create_dir_all(parent).map_err(err)?;
+    }
+    fs::write(dst, bytes).map_err(err)
+}
+
+/// Reads a file from the vault's `.obsidian` folder (graph.json, app.json, …).
+#[tauri::command]
+fn read_config(root: String, name: String) -> Option<String> {
+    if name.contains(['/', '\\']) {
+        return None;
+    }
+    fs::read_to_string(PathBuf::from(root).join(".obsidian").join(name)).ok()
+}
+
+// ---------------------------------------------------------------------------
+// Watching
+
+#[derive(Default)]
+struct WatchState(Mutex<Option<notify::RecommendedWatcher>>);
+
+#[tauri::command]
+fn watch_vault(app: tauri::AppHandle, state: State<WatchState>, root: String) -> CmdResult<()> {
+    use notify::{RecursiveMode, Watcher};
+    let root_path = PathBuf::from(&root);
+    let (tx, rx) = std::sync::mpsc::channel::<notify::Result<notify::Event>>();
+    let mut watcher = notify::recommended_watcher(tx).map_err(err)?;
+    watcher.watch(&root_path, RecursiveMode::Recursive).map_err(err)?;
+    *state.0.lock().unwrap() = Some(watcher);
+
+    // Coalesce bursts of events (editors save in several steps) into one emit.
+    std::thread::spawn(move || {
+        let mut pending: Vec<String> = Vec::new();
+        loop {
+            match rx.recv_timeout(Duration::from_millis(180)) {
+                Ok(Ok(event)) => {
+                    for p in event.paths {
+                        let rel = rel_string(&root_path, &p);
+                        let hidden = rel.split('/').any(is_hidden);
+                        if !hidden && !pending.contains(&rel) {
+                            pending.push(rel);
+                        }
+                    }
+                }
+                Ok(Err(_)) => {}
+                Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
+                    if !pending.is_empty() {
+                        let _ = app.emit("vault-changed", std::mem::take(&mut pending));
+                    }
+                }
+                // The watcher was replaced or dropped: stop this thread.
+                Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => break,
+            }
+        }
+    });
+    Ok(())
+}
+
+// ---------------------------------------------------------------------------
+// External tools: the official Obsidian CLI and Obsidian Headless (`ob`).
+
+/// GUI apps on macOS start with a minimal PATH, so also ask the login shell.
+fn login_shell_path() -> Option<String> {
+    #[cfg(unix)]
+    {
+        let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/zsh".into());
+        let out = Command::new(shell)
+            .args(["-l", "-c", "printf %s \"$PATH\""])
+            .stdin(Stdio::null())
+            .output()
+            .ok()?;
+        let s = String::from_utf8_lossy(&out.stdout).trim().to_string();
+        if s.is_empty() { None } else { Some(s) }
+    }
+    #[cfg(not(unix))]
+    {
+        None
+    }
+}
+
+fn find_tool(name: &str) -> Option<PathBuf> {
+    if let Ok(p) = which::which(name) {
+        return Some(p);
+    }
+    let mut dirs: Vec<PathBuf> = vec![
+        "/usr/local/bin".into(),
+        "/opt/homebrew/bin".into(),
+        "/Applications/Obsidian.app/Contents/MacOS".into(),
+    ];
+    if let Some(home) = dirs::home_dir() {
+        dirs.push(home.join(".local/bin"));
+        dirs.push(home.join(".npm-global/bin"));
+    }
+    if let Some(path) = login_shell_path() {
+        dirs.extend(std::env::split_paths(&path));
+    }
+    for d in dirs {
+        let candidate = d.join(name);
+        if candidate.is_file() {
+            return Some(candidate);
+        }
+    }
+    None
+}
+
+#[derive(Serialize, Default)]
+#[serde(rename_all = "camelCase")]
+struct ToolStatus {
+    obsidian_cli: Option<String>,
+    headless: Option<String>,
+}
+
+#[derive(Default)]
+struct Tools(Mutex<Option<(Option<PathBuf>, Option<PathBuf>)>>);
+
+fn tools(state: &Tools) -> (Option<PathBuf>, Option<PathBuf>) {
+    let mut guard = state.0.lock().unwrap();
+    if guard.is_none() {
+        *guard = Some((find_tool("obsidian"), find_tool("ob")));
+    }
+    guard.clone().unwrap()
+}
+
+#[tauri::command]
+async fn tool_status(state: State<'_, Tools>, refresh: bool) -> CmdResult<ToolStatus> {
+    if refresh {
+        *state.0.lock().unwrap() = None;
+    }
+    let (cli, ob) = tools(&state);
+    Ok(ToolStatus {
+        obsidian_cli: cli.map(|p| p.to_string_lossy().into_owned()),
+        headless: ob.map(|p| p.to_string_lossy().into_owned()),
+    })
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct RunOutput {
+    stdout: String,
+    stderr: String,
+    code: Option<i32>,
+    timed_out: bool,
+}
+
+fn run_with_timeout(bin: &Path, args: &[String], cwd: Option<&str>, timeout: Duration) -> CmdResult<RunOutput> {
+    let mut cmd = Command::new(bin);
+    cmd.args(args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    if let Some(dir) = cwd {
+        cmd.current_dir(dir);
+    }
+    if let Some(path) = login_shell_path() {
+        cmd.env("PATH", path);
+    }
+    let mut child = cmd.spawn().map_err(err)?;
+    let started = Instant::now();
+    let mut timed_out = false;
+    let status = loop {
+        if let Some(status) = child.try_wait().map_err(err)? {
+            break Some(status);
+        }
+        if started.elapsed() > timeout {
+            let _ = child.kill();
+            timed_out = true;
+            break None;
+        }
+        std::thread::sleep(Duration::from_millis(40));
+    };
+    let mut stdout = String::new();
+    let mut stderr = String::new();
+    if let Some(mut o) = child.stdout.take() {
+        let _ = o.read_to_string(&mut stdout);
+    }
+    if let Some(mut e) = child.stderr.take() {
+        let _ = e.read_to_string(&mut stderr);
+    }
+    Ok(RunOutput { stdout, stderr, code: status.and_then(|s| s.code()), timed_out })
+}
+
+/// Runs `obsidian <args>`. The desktop app must be running for the CLI to answer.
+#[tauri::command]
+async fn obsidian_cli(state: State<'_, Tools>, args: Vec<String>, cwd: Option<String>) -> CmdResult<RunOutput> {
+    let (cli, _) = tools(&state);
+    let bin = cli.ok_or("The Obsidian CLI is not installed.")?;
+    tauri::async_runtime::spawn_blocking(move || run_with_timeout(&bin, &args, cwd.as_deref(), Duration::from_secs(8)))
+        .await
+        .map_err(err)?
+}
+
+/// Runs `ob <args>` (Obsidian Headless) for Sync.
+#[tauri::command]
+async fn headless_cli(state: State<'_, Tools>, args: Vec<String>) -> CmdResult<RunOutput> {
+    let (_, ob) = tools(&state);
+    let bin = ob.ok_or("Obsidian Headless (ob) is not installed.")?;
+    tauri::async_runtime::spawn_blocking(move || run_with_timeout(&bin, &args, None, Duration::from_secs(180)))
+        .await
+        .map_err(err)?
+}
+
+/// Opens an obsidian:// URL (or any URL) with the system handler.
+#[tauri::command]
+fn open_url(url: String) -> CmdResult<()> {
+    if !(url.starts_with("obsidian://") || url.starts_with("https://") || url.starts_with("http://")) {
+        return Err("Unsupported link".into());
+    }
+    #[cfg(target_os = "macos")]
+    let mut cmd = Command::new("open");
+    #[cfg(target_os = "windows")]
+    let mut cmd = {
+        let mut c = Command::new("cmd");
+        c.args(["/C", "start", ""]);
+        c
+    };
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let mut cmd = Command::new("xdg-open");
+    cmd.arg(url).spawn().map(|_| ()).map_err(err)
+}
+
+#[tauri::command]
+fn now_ms() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
+}
+
+// ---------------------------------------------------------------------------
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .manage(WatchState::default())
+        .manage(Tools::default())
+        .setup(|app| {
+            #[cfg(target_os = "macos")]
+            if let Some(window) = app.get_webview_window("main") {
+                use window_vibrancy::{apply_vibrancy, NSVisualEffectMaterial};
+                // The sidebar shows the desktop through this material, like Finder.
+                let _ = apply_vibrancy(&window, NSVisualEffectMaterial::Sidebar, None, None);
+            }
+            let _ = app;
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            known_vaults,
+            open_vault,
+            create_vault,
+            list_files,
+            read_notes,
+            read_text,
+            write_text,
+            create_folder,
+            rename_path,
+            trash_path,
+            copy_into,
+            write_binary,
+            read_config,
+            watch_vault,
+            tool_status,
+            obsidian_cli,
+            headless_cli,
+            open_url,
+            now_ms
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running Inkwell");
+}

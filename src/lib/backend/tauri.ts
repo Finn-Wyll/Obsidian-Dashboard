@@ -1,0 +1,45 @@
+import { convertFileSrc, invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+import { open } from "@tauri-apps/plugin-dialog";
+import type { Backend, FileEntry, NoteContent, RunOutput, ToolStatus, VaultInfo } from "./types";
+
+function join(root: string, path: string) {
+  const sep = root.includes("\\") && !root.includes("/") ? "\\" : "/";
+  return root.replace(/[\\/]+$/, "") + sep + path.split("/").join(sep);
+}
+
+export const tauriBackend: Backend = {
+  kind: "tauri",
+  knownVaults: () => invoke<VaultInfo[]>("known_vaults"),
+  async pickFolder(title) {
+    const r = await open({ directory: true, multiple: false, title });
+    return typeof r === "string" ? r : null;
+  },
+  async pickFiles(title) {
+    const r = await open({ directory: false, multiple: true, title });
+    if (!r) return [];
+    return Array.isArray(r) ? r : [r];
+  },
+  openVault: (path) => invoke<VaultInfo>("open_vault", { path }),
+  createVault: (parent, name) => invoke<VaultInfo>("create_vault", { parent, name }),
+  listFiles: (root) => invoke<FileEntry[]>("list_files", { root }),
+  readNotes: (root) => invoke<NoteContent[]>("read_notes", { root }),
+  readText: (root, path) => invoke<string>("read_text", { root, path }),
+  writeText: (root, path, content) => invoke<number>("write_text", { root, path, content }),
+  writeBinary: (root, path, bytes) => invoke("write_binary", { root, path, bytes: Array.from(bytes) }),
+  createFolder: (root, path) => invoke("create_folder", { root, path }),
+  rename: (root, from, to) => invoke("rename_path", { root, from, to }),
+  trash: (root, path) => invoke<string>("trash_path", { root, path }),
+  copyInto: (root, source, path) => invoke("copy_into", { root, source, path }),
+  readConfig: (root, name) => invoke<string | null>("read_config", { root, name }),
+  assetUrl: (root, path) => convertFileSrc(join(root, path)),
+  async watch(root, onChange) {
+    const unlisten = await listen<string[]>("vault-changed", (e) => onChange(e.payload));
+    await invoke("watch_vault", { root });
+    return unlisten;
+  },
+  toolStatus: (refresh = false) => invoke<ToolStatus>("tool_status", { refresh }),
+  obsidianCli: (args, cwd) => invoke<RunOutput>("obsidian_cli", { args, cwd: cwd ?? null }),
+  headless: (args) => invoke<RunOutput>("headless_cli", { args }),
+  openUrl: (url) => invoke("open_url", { url }),
+};

@@ -48,12 +48,15 @@ export function NoteEditor({
   blocks,
   onChange,
   editorRef,
+  mobile = false,
 }: {
   path: string;
   blocks: Block[];
   /** Called with the body as Markdown whenever the document changes. */
   onChange: (markdown: string) => void;
   editorRef?: React.MutableRefObject<Editor | null>;
+  /** Phone layout: no drag handles or floating toolbar; the keyboard toolbar replaces them. */
+  mobile?: boolean;
 }) {
   // Mounted once per page (the parent re-keys it for outside edits).
   const initial = useMemo(() => (blocks.length ? (blocks as never) : undefined), []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -173,8 +176,8 @@ export function NoteEditor({
       className="note-editor"
       data-skin-editor
     >
-      <SideMenuController sideMenu={NotionSideMenu} />
-      <FormattingToolbarController formattingToolbar={FormatBar} />
+      {!mobile && <SideMenuController sideMenu={NotionSideMenu} />}
+      {!mobile && <FormattingToolbarController formattingToolbar={FormatBar} />}
       <SuggestionMenuController
         triggerCharacter="/"
         getItems={async (query) => {

@@ -98,8 +98,24 @@ fn vault_info(path: &Path, id: String, last_opened: Option<u64>) -> VaultInfo {
 }
 
 #[tauri::command]
-fn known_vaults() -> Vec<VaultInfo> {
+fn known_vaults(app: tauri::AppHandle) -> Vec<VaultInfo> {
     let mut vaults: Vec<VaultInfo> = Vec::new();
+    // On iPhone and iPad, vaults created inside Inkwell live in its Documents
+    // folder (visible in the Files app under "On My iPhone > Inkwell").
+    #[cfg(mobile)]
+    if let Ok(docs) = app.path().document_dir() {
+        if let Ok(entries) = fs::read_dir(&docs) {
+            for e in entries.flatten() {
+                let p = e.path();
+                let name = e.file_name().to_string_lossy().into_owned();
+                if p.is_dir() && !is_hidden(&name) {
+                    vaults.push(vault_info(&p, p.to_string_lossy().into_owned(), None));
+                }
+            }
+        }
+    }
+    #[cfg(desktop)]
+    let _ = &app;
     for file in obsidian_config_files() {
         let Ok(text) = fs::read_to_string(&file) else { continue };
         let Ok(json) = serde_json::from_str::<serde_json::Value>(&text) else { continue };
@@ -138,7 +154,12 @@ fn create_vault(app: tauri::AppHandle, parent: String, name: String) -> CmdResul
     if name.is_empty() || name.contains(['/', '\\']) {
         return Err("Choose a vault name without slashes.".into());
     }
-    let root = PathBuf::from(parent).join(name);
+    let parent = if parent.is_empty() {
+        app.path().document_dir().map_err(err)?
+    } else {
+        PathBuf::from(parent)
+    };
+    let root = parent.join(name);
     if root.exists() {
         return Err(format!("A folder named “{name}” already exists there."));
     }
@@ -315,9 +336,22 @@ fn read_config(root: String, name: String) -> Option<String> {
 // ---------------------------------------------------------------------------
 // Watching
 
+#[cfg(desktop)]
 #[derive(Default)]
 struct WatchState(Mutex<Option<notify::RecommendedWatcher>>);
+#[cfg(mobile)]
+#[derive(Default)]
+struct WatchState;
 
+/// iOS has no cheap recursive watcher for other apps' folders; the app
+/// rescans when it comes to the foreground and on pull-to-refresh instead.
+#[cfg(mobile)]
+#[tauri::command]
+fn watch_vault(_app: tauri::AppHandle, _state: State<WatchState>, _root: String) -> CmdResult<()> {
+    Ok(())
+}
+
+#[cfg(desktop)]
 #[tauri::command]
 fn watch_vault(app: tauri::AppHandle, state: State<WatchState>, root: String) -> CmdResult<()> {
     use notify::{RecursiveMode, Watcher};
@@ -360,7 +394,7 @@ fn watch_vault(app: tauri::AppHandle, state: State<WatchState>, root: String) ->
 
 /// GUI apps on macOS start with a minimal PATH, so also ask the login shell.
 fn login_shell_path() -> Option<String> {
-    #[cfg(unix)]
+    #[cfg(all(unix, desktop))]
     {
         let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/zsh".into());
         let out = Command::new(shell)
@@ -371,12 +405,18 @@ fn login_shell_path() -> Option<String> {
         let s = String::from_utf8_lossy(&out.stdout).trim().to_string();
         if s.is_empty() { None } else { Some(s) }
     }
-    #[cfg(not(unix))]
+    #[cfg(not(all(unix, desktop)))]
     {
         None
     }
 }
 
+#[cfg(mobile)]
+fn find_tool(_name: &str) -> Option<PathBuf> {
+    None
+}
+
+#[cfg(desktop)]
 fn find_tool(name: &str) -> Option<PathBuf> {
     if let Ok(p) = which::which(name) {
         return Some(p);
@@ -495,23 +535,15 @@ async fn headless_cli(state: State<'_, Tools>, args: Vec<String>) -> CmdResult<R
         .map_err(err)?
 }
 
-/// Opens an obsidian:// URL (or any URL) with the system handler.
+/// Opens an obsidian:// URL (or a web link) with the system handler.
+/// On iOS this switches to the Obsidian app.
 #[tauri::command]
-fn open_url(url: String) -> CmdResult<()> {
+fn open_url(app: tauri::AppHandle, url: String) -> CmdResult<()> {
     if !(url.starts_with("obsidian://") || url.starts_with("https://") || url.starts_with("http://")) {
         return Err("Unsupported link".into());
     }
-    #[cfg(target_os = "macos")]
-    let mut cmd = Command::new("open");
-    #[cfg(target_os = "windows")]
-    let mut cmd = {
-        let mut c = Command::new("cmd");
-        c.args(["/C", "start", ""]);
-        c
-    };
-    #[cfg(all(unix, not(target_os = "macos")))]
-    let mut cmd = Command::new("xdg-open");
-    cmd.arg(url).spawn().map(|_| ()).map_err(err)
+    use tauri_plugin_opener::OpenerExt;
+    app.opener().open_url(url, None::<&str>).map_err(err)
 }
 
 // ---------------------------------------------------------------------------
@@ -555,14 +587,9 @@ fn list_custom_skins() -> Vec<CustomSkin> {
 
 /// Reveals a folder in Finder / Explorer / the file manager.
 #[tauri::command]
-fn reveal(path: String) -> CmdResult<()> {
-    #[cfg(target_os = "macos")]
-    let mut cmd = Command::new("open");
-    #[cfg(target_os = "windows")]
-    let mut cmd = Command::new("explorer");
-    #[cfg(all(unix, not(target_os = "macos")))]
-    let mut cmd = Command::new("xdg-open");
-    cmd.arg(path).spawn().map(|_| ()).map_err(err)
+fn reveal(app: tauri::AppHandle, path: String) -> CmdResult<()> {
+    use tauri_plugin_opener::OpenerExt;
+    app.opener().open_path(path, None::<&str>).map_err(err)
 }
 
 #[tauri::command]
@@ -576,11 +603,13 @@ fn now_ms() -> u64 {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_folder_access::init())
         .manage(WatchState::default())
         .manage(Tools::default())
         .setup(|app| {
             #[cfg(target_os = "macos")]
-            if let Some(window) = app.get_webview_window("main") {
+            if let Some(window) = tauri::Manager::get_webview_window(app, "main") {
                 use window_vibrancy::{apply_vibrancy, NSVisualEffectMaterial};
                 // The sidebar shows the desktop through this material, like Finder.
                 let _ = apply_vibrancy(&window, NSVisualEffectMaterial::Sidebar, None, None);

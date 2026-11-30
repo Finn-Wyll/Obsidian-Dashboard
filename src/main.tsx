@@ -5,6 +5,7 @@ import { isTauri } from "./lib/backend";
 import "./lib/skins/builtins";
 import "./styles/app.css";
 import "./styles/editor.css";
+import "./styles/mobile.css";
 import "./styles/skins/redline.css";
 
 if (isTauri) document.documentElement.classList.add("native");

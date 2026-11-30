@@ -14,7 +14,14 @@ export type Note = {
 };
 
 /** `id` stays the same when the open page is renamed, so the editor keeps focus. */
-export type View = { kind: "home" } | { kind: "note"; path: string; id?: number } | { kind: "graph" };
+export type View =
+  | { kind: "home" }
+  | { kind: "note"; path: string; id?: number }
+  | { kind: "graph" }
+  /** A folder listing (phone layout). */
+  | { kind: "folder"; path: string }
+  /** Search screen (phone layout). */
+  | { kind: "search" };
 
 let viewId = 1;
 
@@ -43,6 +50,8 @@ type Actions = {
   openVault(v: VaultInfo): Promise<void>;
   closeVault(): void;
   refreshFiles(): Promise<void>;
+  /** Re-read the vault (used on iOS when returning to the app, and pull-to-refresh). */
+  rescan(): Promise<void>;
   navigate(view: View, opts?: { replace?: boolean }): void;
   back(): void;
   forward(): void;
@@ -182,10 +191,39 @@ export const useVault = create<State & Actions>((set, get) => ({
     set({ files });
   },
 
+  async rescan() {
+    const v = get().vault;
+    if (!v) return;
+    const [files, raw] = await Promise.all([backend.listFiles(v.path), backend.readNotes(v.path)]);
+    const paths = files.filter((f) => f.kind === "file").map((f) => f.path);
+    const prev = get().notes;
+    const externalVersion = { ...get().externalVersion };
+    const notes: Record<string, Note> = {};
+    let changed = false;
+    for (const r of raw) {
+      const old = prev[r.path];
+      if (old && old.content === r.content) {
+        notes[r.path] = old;
+        continue;
+      }
+      if (selfWrites.get(r.path) === r.content) {
+        selfWrites.delete(r.path);
+      } else if (old) {
+        externalVersion[r.path] = (externalVersion[r.path] ?? 0) + 1;
+      }
+      notes[r.path] = buildNote(r.path, r.content, r.mtime, paths);
+      changed = true;
+    }
+    if (Object.keys(prev).some((p) => !(p in notes))) changed = true;
+    const relinked = changed ? relink(notes, paths) : prev;
+    set({ files, ...(changed ? { notes: relinked, backlinks: computeBacklinks(relinked), externalVersion } : {}) });
+  },
+
   navigate(view, opts) {
     const { history, historyIndex } = get();
     const current = history[historyIndex];
-    if (current.kind === view.kind && (view.kind !== "note" || (current as { path: string }).path === view.path)) return;
+    const samePath = !("path" in view) || (current as { path?: string }).path === view.path;
+    if (current.kind === view.kind && samePath) return;
     if (view.kind === "note" && view.id === undefined) view = { ...view, id: viewId++ };
     if (opts?.replace) {
       const h = [...history];

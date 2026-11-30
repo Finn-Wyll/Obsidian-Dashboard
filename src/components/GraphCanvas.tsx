@@ -41,6 +41,9 @@ export function GraphCanvas({ settings, focus, compact }: Props) {
     hover: null as GNode | null,
     drag: null as null | { node: GNode; dx: number; dy: number; moved: boolean },
     pan: null as null | { x: number; y: number; tx: number; ty: number; moved: boolean },
+    /** Active touch points, for pinch-to-zoom. */
+    touches: new Map<number, { x: number; y: number }>(),
+    pinch: null as null | { dist: number; k: number; mx: number; my: number; tx: number; ty: number },
     nodes: [] as GNode[],
     links: [] as GLink[],
     sim: null as Simulation<GNode, GLink> | null,
@@ -213,8 +216,31 @@ export function GraphCanvas({ settings, focus, compact }: Props) {
       }
       return best;
     };
+    const pinchState = () => {
+      const [a, b] = [...st.touches.values()];
+      const r = canvas.getBoundingClientRect();
+      return {
+        dist: Math.hypot(a.x - b.x, a.y - b.y),
+        mx: (a.x + b.x) / 2 - r.left - r.width / 2,
+        my: (a.y + b.y) / 2 - r.top - r.height / 2,
+      };
+    };
     const onDown = (e: PointerEvent) => {
       canvas.setPointerCapture(e.pointerId);
+      st.touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (st.touches.size === 2) {
+        // Second finger: switch from drag/pan to pinch, anchored between the fingers.
+        if (st.drag) {
+          st.drag.node.fx = null;
+          st.drag.node.fy = null;
+          st.drag = null;
+        }
+        st.pan = null;
+        const p = pinchState();
+        st.pinch = { ...p, k: st.t.k, tx: st.t.x, ty: st.t.y };
+        st.userMoved = true;
+        return;
+      }
       const p = toWorld(e);
       const n = hit(p);
       if (n) {
@@ -228,6 +254,16 @@ export function GraphCanvas({ settings, focus, compact }: Props) {
       }
     };
     const onMove = (e: PointerEvent) => {
+      if (st.touches.has(e.pointerId)) st.touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (st.pinch && st.touches.size === 2) {
+        const p = pinchState();
+        const k = Math.min(4, Math.max(0.15, st.pinch.k * (p.dist / Math.max(1, st.pinch.dist))));
+        // Keep the world point under the fingers' midpoint fixed, and follow the midpoint.
+        st.t.x = p.mx - ((st.pinch.mx - st.pinch.tx) * k) / st.pinch.k;
+        st.t.y = p.my - ((st.pinch.my - st.pinch.ty) * k) / st.pinch.k;
+        st.t.k = k;
+        return;
+      }
       if (st.drag) {
         const p = toWorld(e);
         st.drag.node.fx = p.x + st.drag.dx;
@@ -245,7 +281,12 @@ export function GraphCanvas({ settings, focus, compact }: Props) {
         canvas.style.cursor = n ? "pointer" : "grab";
       }
     };
-    const onUp = () => {
+    const onUp = (e?: PointerEvent) => {
+      if (e) st.touches.delete(e.pointerId);
+      if (st.pinch) {
+        if (st.touches.size < 2) st.pinch = null;
+        return;
+      }
       if (st.drag) {
         const { node, moved } = st.drag;
         node.fx = null;

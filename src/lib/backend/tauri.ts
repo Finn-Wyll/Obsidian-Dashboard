@@ -2,6 +2,9 @@ import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { open } from "@tauri-apps/plugin-dialog";
 import type { Backend, FileEntry, NoteContent, RunOutput, ToolStatus, VaultInfo } from "./types";
+import { isTouchDevice } from "../platform";
+
+type Folder = { path: string; name: string };
 
 function join(root: string, path: string) {
   const sep = root.includes("\\") && !root.includes("/") ? "\\" : "/";
@@ -10,8 +13,19 @@ function join(root: string, path: string) {
 
 export const tauriBackend: Backend = {
   kind: "tauri",
-  knownVaults: () => invoke<VaultInfo[]>("known_vaults"),
+  async knownVaults() {
+    const own = await invoke<VaultInfo[]>("known_vaults");
+    if (!isTouchDevice) return own;
+    // iOS: folders picked earlier (e.g. iCloud Drive > Obsidian > My Vault).
+    const picked = await invoke<Folder[]>("plugin:folder-access|restore").catch(() => [] as Folder[]);
+    const all = [...picked.map((f) => ({ id: f.path, name: f.name, path: f.path })), ...own];
+    return all.filter((v, i) => all.findIndex((x) => x.path === v.path) === i);
+  },
   async pickFolder(title) {
+    if (isTouchDevice) {
+      const f = await invoke<Folder | null>("plugin:folder-access|pick");
+      return f?.path ?? null;
+    }
     const r = await open({ directory: true, multiple: false, title });
     return typeof r === "string" ? r : null;
   },

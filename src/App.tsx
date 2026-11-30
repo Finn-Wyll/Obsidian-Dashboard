@@ -13,6 +13,8 @@ import { Settings } from "./components/Settings";
 import { Sidebar } from "./components/Sidebar";
 import { Toasts } from "./components/ui/Toasts";
 import { VaultPicker } from "./components/VaultPicker";
+import { MobileApp } from "./mobile/MobileApp";
+import { wantsMobileUI } from "./lib/platform";
 
 /** Applies the active skin: data attributes, custom CSS and ambient motion. */
 function SkinController() {
@@ -58,7 +60,12 @@ function Toolbar({ sidebar, toggleSidebar }: { sidebar: boolean; toggleSidebar: 
   const canBack = useVault((s) => s.historyIndex > 0);
   const canForward = useVault((s) => s.historyIndex < s.history.length - 1);
   const inspector = useVault((s) => s.inspectorOpen);
-  const crumbs = view.kind === "note" ? view.path.replace(/\.(md|base)$/i, "").split("/") : [view.kind === "graph" ? "Graph" : "Home"];
+  const crumbs =
+    view.kind === "note"
+      ? view.path.replace(/\.(md|base)$/i, "").split("/")
+      : view.kind === "folder"
+        ? view.path.split("/")
+        : [view.kind === "graph" ? "Graph" : "Home"];
   return (
     <header className="toolbar drag" data-tauri-drag-region>
       {!sidebar && (
@@ -132,6 +139,16 @@ export default function App() {
   const palette = useVault((s) => s.paletteOpen);
   const settings = useVault((s) => s.settingsOpen);
   const [sidebar, setSidebar] = useState(true);
+  const [mobile, setMobile] = useState(wantsMobileUI);
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 700px)");
+    const on = () => setMobile(wantsMobileUI());
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
+  useEffect(() => {
+    document.documentElement.classList.toggle("mobile", mobile);
+  }, [mobile]);
 
   // Reopen the last vault, like Obsidian does.
   useEffect(() => {
@@ -181,6 +198,13 @@ export default function App() {
   }, []);
 
   void allSkins;
+  if (mobile)
+    return (
+      <>
+        <SkinController />
+        <MobileApp />
+      </>
+    );
   return (
     <>
       <SkinController />

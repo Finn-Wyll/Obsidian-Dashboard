@@ -17,7 +17,7 @@ function compose(frontmatterRaw: string, body: string) {
   return frontmatterRaw.trim() ? `---\n${frontmatterRaw.replace(/\n$/, "")}\n---\n${body}` : body;
 }
 
-export function NotePage({ path }: { path: string }) {
+export function NotePage({ path, mobile = false, editorOut }: { path: string; mobile?: boolean; editorOut?: (e: Editor | null) => void }) {
   const note = useVault((s) => s.notes[path]);
   const external = useVault((s) => s.externalVersion[path] ?? 0);
   const pageRef = useRef<HTMLDivElement>(null);
@@ -40,8 +40,13 @@ export function NotePage({ path }: { path: string }) {
   }, [parsed]);
 
   useLayoutEffect(() => {
-    void play("pageIn", pageRef.current);
-  }, []);
+    // On phones the navigation stack provides the transition.
+    if (!mobile) void play("pageIn", pageRef.current);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    editorOut?.(editorRef.current);
+    return () => editorOut?.(null);
+  });
 
   const flush = () => {
     window.clearTimeout(timer.current);
@@ -103,7 +108,14 @@ export function NotePage({ path }: { path: string }) {
           )
         )}
       </div>
-      <NoteEditor key={external} path={path} blocks={parsed.blocks} onChange={onBody} editorRef={editorRef} />
+      <NoteEditor
+        key={external}
+        path={path}
+        blocks={parsed.blocks}
+        onChange={onBody}
+        editorRef={editorRef}
+        mobile={mobile}
+      />
     </div>
   );
 }

@@ -1,0 +1,526 @@
+import {
+  ArrowSquareOut,
+  CaretRight,
+  Database,
+  DotsThreeCircle,
+  FileText,
+  Folder,
+  FolderPlus,
+  Graph,
+  Info,
+  MagnifyingGlass,
+  NotePencil,
+  PencilSimple,
+  SlidersHorizontal,
+  Trash,
+  Gear,
+} from "@phosphor-icons/react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { backend, isTauri, type VaultInfo } from "../lib/backend";
+import { searchNotes } from "../lib/vault/search";
+import { useVault } from "../lib/vault/store";
+import { play } from "../lib/skins/registry";
+import { splitFrontmatter } from "../lib/markdown/note";
+import { NotePage } from "../components/NotePage";
+import { GraphCanvas } from "../components/GraphCanvas";
+import { GraphControls, useGraphSettings } from "../components/GraphView";
+import type { Editor } from "../components/editor/schema";
+import { Screen } from "./Screen";
+import { Sheet } from "./Sheet";
+import { SwipeRow } from "./SwipeRow";
+import { KeyboardToolbar } from "./KeyboardToolbar";
+
+const VISIBLE = /\.(md|base)$/i;
+
+function ago(ms: number) {
+  const d = (Date.now() - ms) / 1000;
+  if (d < 60) return "Just now";
+  if (d < 3600) return `${Math.round(d / 60)} min ago`;
+  if (d < 86400) return `${Math.round(d / 3600)} h ago`;
+  return new Date(ms).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+function preview(content: string) {
+  return splitFrontmatter(content)
+    .body.replace(/^>\s*\[![^\]]+\][+-]?/gm, "")
+    .replace(/!?\[\[([^\]|]+)(\|([^\]]+))?\]\]/g, (_, a, __, b) => b ?? a)
+    .replace(/^\s*\|?[\s:|-]+\|[\s:|-]*$/gm, "")
+    .replace(/\|/g, " ")
+    .replace(/[#>*_`=~]|^\s*[-+]\s(\[.\]\s)?/gm, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 90);
+}
+
+async function newPage(folder: string) {
+  const s = useVault.getState();
+  const p = await s.createNote(folder, "Untitled");
+  s.navigate({ kind: "note", path: p });
+}
+
+/** Rename via a small sheet with a text field. */
+function RenameSheet({ path, onClose }: { path: string; onClose: () => void }) {
+  const isFolder = useVault.getState().files.some((f) => f.path === path && f.kind === "folder");
+  const ext = isFolder ? "" : (path.match(/\.(md|base)$/i)?.[0] ?? "");
+  const name = path.split("/").pop()!.slice(0, ext ? -ext.length : undefined);
+  const [value, setValue] = useState(name);
+  const save = async () => {
+    const clean = value.replace(/[\\/:*?"<>|#^[\]]/g, " ").trim();
+    if (clean && clean !== name) {
+      const folder = path.includes("/") ? path.slice(0, path.lastIndexOf("/") + 1) : "";
+      await useVault.getState().move(path, folder + clean + ext);
+    }
+    onClose();
+  };
+  return (
+    <Sheet
+      title="Rename"
+      onClose={onClose}
+      detents={["medium"]}
+      headerRight={
+        <button className="m-text-btn strong" onClick={() => void save()}>
+          Save
+        </button>
+      }
+    >
+      <div className="m-group">
+        <label className="m-field">
+          <span>Name</span>
+          <input autoFocus value={value} onChange={(e) => setValue(e.target.value)} onKeyDown={(e) => e.key === "Enter" && void save()} />
+        </label>
+      </div>
+    </Sheet>
+  );
+}
+
+// ---------------------------------------------------------------------------
+
+export function BrowseScreen({ folder, backLabel }: { folder: string; backLabel: string | null }) {
+  const vault = useVault((s) => s.vault)!;
+  const files = useVault((s) => s.files);
+  const notes = useVault((s) => s.notes);
+  const list = useRef<HTMLDivElement>(null);
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [more, setMore] = useState(false);
+
+  const entries = useMemo(() => {
+    const prefix = folder ? folder + "/" : "";
+    return files
+      .filter((f) => f.path.startsWith(prefix) && !f.path.slice(prefix.length).includes("/"))
+      .filter((f) => f.kind === "folder" || VISIBLE.test(f.path))
+      .sort((a, b) => (a.kind === b.kind ? (a.kind === "folder" ? a.name.localeCompare(b.name) : b.mtime - a.mtime) : a.kind === "folder" ? -1 : 1));
+  }, [files, folder]);
+  const pageCount = entries.filter((e) => e.kind === "file").length;
+
+  useLayoutEffect(() => {
+    if (list.current) void play("listIn", [...list.current.querySelectorAll<HTMLElement>(".m-swipe")].slice(0, 14));
+  }, [folder]);
+
+  const title = folder ? folder.split("/").pop()! : vault.name;
+  const childCount = (p: string) => files.filter((f) => f.path.startsWith(p + "/") && !f.path.slice(p.length + 1).includes("/") && (f.kind === "folder" || VISIBLE.test(f.path))).length;
+
+  return (
+    <Screen
+      title={title}
+      backLabel={backLabel}
+      right={
+        <button className="m-icon-btn" aria-label="More" onClick={() => setMore(true)}>
+          <DotsThreeCircle size={26} />
+        </button>
+      }
+      toolbar={
+        <>
+          <button className="m-icon-btn" aria-label="Graph" onClick={() => useVault.getState().navigate({ kind: "graph" })}>
+            <Graph size={24} />
+          </button>
+          <span className="m-toolbar-label">
+            {pageCount} {pageCount === 1 ? "page" : "pages"}
+          </span>
+          <button className="m-icon-btn" aria-label="New page" onClick={() => void newPage(folder)}>
+            <NotePencil size={25} />
+          </button>
+        </>
+      }
+    >
+      <button className="m-search-field" onClick={() => useVault.getState().navigate({ kind: "search" })}>
+        <MagnifyingGlass size={17} /> Search
+      </button>
+      {entries.length === 0 ? (
+        <div className="m-empty">
+          <p>No pages here yet.</p>
+          <button className="m-filled-btn" onClick={() => void newPage(folder)}>
+            <NotePencil size={18} /> New page
+          </button>
+        </div>
+      ) : (
+        <div className="m-group" ref={list}>
+          {entries.map((f) => {
+            const isFolder = f.kind === "folder";
+            const note = notes[f.path];
+            return (
+              <SwipeRow
+                key={f.path}
+                label={f.name}
+                onTap={() =>
+                  useVault.getState().navigate(isFolder ? { kind: "folder", path: f.path } : { kind: "note", path: f.path })
+                }
+                actions={[
+                  { label: "Delete", tone: "danger", icon: <Trash size={20} />, run: () => void useVault.getState().trash(f.path) },
+                  { label: "Rename", icon: <PencilSimple size={20} />, run: () => setRenaming(f.path) },
+                ]}
+              >
+                <div className="m-row">
+                  <span className="m-row-icon" data-kind={isFolder ? "folder" : "page"}>
+                    {isFolder ? <Folder size={22} weight="fill" /> : /\.base$/i.test(f.path) ? <Database size={21} /> : <FileText size={21} />}
+                  </span>
+                  <span className="m-row-text">
+                    <span className="m-row-title">{f.name.replace(VISIBLE, "")}</span>
+                    {!isFolder && (
+                      <span className="m-row-sub">
+                        <span className="m-row-date">{ago(f.mtime)}</span>
+                        {note && !/\.base$/i.test(f.path) && <span> {preview(note.content)}</span>}
+                      </span>
+                    )}
+                  </span>
+                  {isFolder && <span className="m-row-count">{childCount(f.path)}</span>}
+                  {isFolder && <CaretRight size={15} weight="bold" className="m-chevron" />}
+                </div>
+              </SwipeRow>
+            );
+          })}
+        </div>
+      )}
+      {renaming && <RenameSheet path={renaming} onClose={() => setRenaming(null)} />}
+      {more && (
+        <Sheet title={title} onClose={() => setMore(false)} detents={["medium"]}>
+          <div className="m-group">
+            <button
+              className="m-cell"
+              onClick={async () => {
+                setMore(false);
+                const p = await useVault.getState().createFolder(folder, "New folder");
+                setRenaming(p);
+              }}
+            >
+              <span className="m-cell-icon"><FolderPlus size={21} /></span>
+              <span className="m-cell-title">New folder</span>
+            </button>
+            <button className="m-cell" onClick={() => (setMore(false), void useVault.getState().openInObsidian(folder || undefined))}>
+              <span className="m-cell-icon"><ArrowSquareOut size={21} /></span>
+              <span className="m-cell-title">Open in Obsidian</span>
+            </button>
+            <button className="m-cell" onClick={() => (setMore(false), useVault.getState().set({ settingsOpen: true }))}>
+              <span className="m-cell-icon"><Gear size={21} /></span>
+              <span className="m-cell-title">Settings and skins</span>
+            </button>
+            <button className="m-cell" onClick={() => (setMore(false), useVault.getState().closeVault())}>
+              <span className="m-cell-icon"><Folder size={21} /></span>
+              <span className="m-cell-title">Switch vault</span>
+            </button>
+          </div>
+        </Sheet>
+      )}
+    </Screen>
+  );
+}
+
+// ---------------------------------------------------------------------------
+
+function InfoSheet({ path, onClose }: { path: string; onClose: () => void }) {
+  const notes = useVault((s) => s.notes);
+  const backlinks = useVault((s) => s.backlinks[path]);
+  const [settings] = useGraphSettings();
+  const local = useMemo(() => ({ ...settings, search: "" }), [settings]);
+  const note = notes[path];
+  const go = (p: string) => {
+    onClose();
+    useVault.getState().navigate({ kind: "note", path: p });
+  };
+  return (
+    <Sheet title="Page info" onClose={onClose} initial="medium">
+      <div className="m-group-label">Local graph</div>
+      <div className="m-graph-card">
+        <GraphCanvas settings={local} focus={{ path, depth: 1 }} compact />
+      </div>
+      <div className="m-group-label">Backlinks</div>
+      <div className="m-group">
+        {!backlinks?.length && <div className="m-cell m-muted">No other pages link here yet.</div>}
+        {backlinks?.map((b) => (
+          <button key={b} className="m-cell" onClick={() => go(b)}>
+            <span className="m-cell-icon"><FileText size={20} /></span>
+            <span className="m-cell-title">{b.split("/").pop()!.replace(/\.md$/i, "")}</span>
+            <CaretRight size={14} weight="bold" className="m-chevron" />
+          </button>
+        ))}
+      </div>
+      <div className="m-group-label">Links on this page</div>
+      <div className="m-group">
+        {!note?.links.length && <div className="m-cell m-muted">Type [[ in the page to link another page.</div>}
+        {note?.links
+          .filter((l, i, a) => a.findIndex((x) => (x.resolved ?? x.target) === (l.resolved ?? l.target)) === i)
+          .map((l) => (
+            <button key={l.resolved ?? l.target} className="m-cell" onClick={() => (onClose(), void useVault.getState().openLink(l.target, path))}>
+              <span className="m-cell-icon"><FileText size={20} /></span>
+              <span className="m-cell-title" style={l.resolved ? undefined : { color: "var(--unresolved)" }}>
+                {(l.resolved ?? l.target).split("/").pop()!.replace(/\.md$/i, "")}
+              </span>
+              <CaretRight size={14} weight="bold" className="m-chevron" />
+            </button>
+          ))}
+      </div>
+      {note && note.tags.length > 0 && (
+        <>
+          <div className="m-group-label">Tags</div>
+          <div className="tag-list" style={{ padding: "0 20px" }}>
+            {note.tags.map((t) => (
+              <span key={t} className="chip tag">#{t}</span>
+            ))}
+          </div>
+        </>
+      )}
+      <div style={{ height: 28 }} />
+    </Sheet>
+  );
+}
+
+export function PageScreen({ path, backLabel }: { path: string; backLabel: string | null }) {
+  const [editor, setEditor] = useState<Editor | null>(null);
+  const [info, setInfo] = useState(false);
+  const [more, setMore] = useState(false);
+  const [renaming, setRenaming] = useState(false);
+  const title = path.split("/").pop()!.replace(/\.(md|base)$/i, "");
+  return (
+    <Screen
+      title={title}
+      backLabel={backLabel}
+      largeTitle={false}
+      collapseOn=".page-title"
+      className="m-page-screen"
+      right={
+        <>
+          <button className="m-icon-btn" aria-label="Page info" onClick={() => setInfo(true)}>
+            <Info size={25} />
+          </button>
+          <button className="m-icon-btn" aria-label="More" onClick={() => setMore(true)}>
+            <DotsThreeCircle size={26} />
+          </button>
+        </>
+      }
+    >
+      <NotePage path={path} mobile editorOut={setEditor} />
+      <KeyboardToolbar editor={editor} />
+      {info && <InfoSheet path={path} onClose={() => setInfo(false)} />}
+      {renaming && <RenameSheet path={path} onClose={() => setRenaming(false)} />}
+      {more && (
+        <Sheet title={title} onClose={() => setMore(false)} detents={["medium"]}>
+          <div className="m-group">
+            <button className="m-cell" onClick={() => (setMore(false), setRenaming(true))}>
+              <span className="m-cell-icon"><PencilSimple size={21} /></span>
+              <span className="m-cell-title">Rename</span>
+            </button>
+            <button className="m-cell" onClick={() => (setMore(false), void useVault.getState().openInObsidian(path))}>
+              <span className="m-cell-icon"><ArrowSquareOut size={21} /></span>
+              <span className="m-cell-title">Open in Obsidian</span>
+            </button>
+            <button
+              className="m-cell"
+              data-danger="true"
+              onClick={() => {
+                setMore(false);
+                useVault.getState().back();
+                void useVault.getState().trash(path);
+              }}
+            >
+              <span className="m-cell-icon"><Trash size={21} /></span>
+              <span className="m-cell-title">Move to trash</span>
+            </button>
+          </div>
+        </Sheet>
+      )}
+    </Screen>
+  );
+}
+
+// ---------------------------------------------------------------------------
+
+export function GraphScreen({ backLabel }: { backLabel: string | null }) {
+  const [settings, setSettings] = useGraphSettings();
+  const [filters, setFilters] = useState(false);
+  return (
+    <Screen
+      title="Graph"
+      backLabel={backLabel}
+      largeTitle={false}
+      className="m-graph-screen"
+      right={
+        <button className="m-icon-btn" aria-label="Filters" onClick={() => setFilters(true)}>
+          <SlidersHorizontal size={24} />
+        </button>
+      }
+    >
+      <div className="m-graph">
+        <GraphCanvas settings={settings} />
+      </div>
+      {filters && (
+        <Sheet title="Graph filters" onClose={() => setFilters(false)} initial="medium">
+          <div className="graph-controls m-graph-controls">
+            <GraphControls settings={settings} setSettings={setSettings} />
+          </div>
+        </Sheet>
+      )}
+    </Screen>
+  );
+}
+
+// ---------------------------------------------------------------------------
+
+export function SearchScreen({ backLabel }: { backLabel: string | null }) {
+  const notes = useVault((s) => s.notes);
+  const [q, setQ] = useState("");
+  const hits = useMemo(() => searchNotes(notes, q), [notes, q]);
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    // Focus after the push transition so the keyboard doesn't fight the slide.
+    const t = setTimeout(() => input.current?.focus(), 320);
+    return () => clearTimeout(t);
+  }, []);
+  return (
+    <Screen title="Search" backLabel={backLabel} largeTitle={false}>
+      <div className="m-search-bar">
+        <MagnifyingGlass size={17} />
+        <input ref={input} type="search" placeholder="Pages and text" value={q} onChange={(e) => setQ(e.target.value)} enterKeyHint="search" />
+      </div>
+      <div className="m-group">
+        {!q && <div className="m-group-label inside">Recent</div>}
+        {hits.map((h) => (
+          <button key={h.path} className="m-cell m-cell-tall" onClick={() => useVault.getState().navigate({ kind: "note", path: h.path })}>
+            <span className="m-cell-icon"><FileText size={20} /></span>
+            <span className="m-row-text">
+              <span className="m-row-title">{h.title}</span>
+              <span className="m-row-sub">
+                {h.snippet ? (
+                  <>
+                    {h.snippet[0]}
+                    <mark>{h.snippet[1]}</mark>
+                    {h.snippet[2]}
+                  </>
+                ) : (
+                  h.folder || "Vault"
+                )}
+              </span>
+            </span>
+          </button>
+        ))}
+        {q.trim() && !hits.some((h) => h.title.toLowerCase() === q.trim().toLowerCase()) && (
+          <button
+            className="m-cell"
+            onClick={async () => {
+              const s = useVault.getState();
+              const p = await s.createNote("", q.trim());
+              s.navigate({ kind: "note", path: p });
+            }}
+          >
+            <span className="m-cell-icon"><NotePencil size={20} /></span>
+            <span className="m-cell-title">New page “{q.trim()}”</span>
+          </button>
+        )}
+      </div>
+    </Screen>
+  );
+}
+
+// ---------------------------------------------------------------------------
+
+export function VaultsScreen() {
+  const [vaults, setVaults] = useState<VaultInfo[] | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [name, setName] = useState("");
+  const [error, setError] = useState("");
+  const list = useRef<HTMLDivElement>(null);
+  const load = () => void backend.knownVaults().then(setVaults).catch(() => setVaults([]));
+  useEffect(load, []);
+  useLayoutEffect(() => {
+    if (vaults && list.current) void play("listIn", [...list.current.querySelectorAll<HTMLElement>(".m-cell")]);
+  }, [vaults]);
+
+  const open = async (v: VaultInfo) => {
+    setError("");
+    try {
+      await useVault.getState().openVault(v);
+    } catch (e) {
+      setError(String(e));
+      useVault.getState().set({ loading: false });
+    }
+  };
+  const pick = async () => {
+    const path = await backend.pickFolder("Choose your Obsidian vault folder");
+    if (path) await open({ id: path, name: path.split(/[\\/]/).pop() ?? path, path });
+  };
+  const create = async () => {
+    if (!name.trim()) return setError("Give the vault a name.");
+    try {
+      const v = await backend.createVault("", name.trim());
+      setCreating(false);
+      await open(v);
+    } catch (e) {
+      setError(String(e));
+    }
+  };
+
+  return (
+    <div className="m-stack">
+      <div className="m-layer">
+        <Screen title="Vaults" backLabel={null}>
+          <p className="m-intro">Write in your Obsidian vaults like Notion. Pages stay plain Markdown, so Obsidian sees every change.</p>
+          <div className="m-group" ref={list}>
+            {vaults?.map((v) => (
+              <button key={v.path} className="m-cell m-cell-tall" onClick={() => void open(v)}>
+                <span className="m-vault-badge">{v.name.slice(0, 1).toUpperCase()}</span>
+                <span className="m-row-text">
+                  <span className="m-row-title">{v.name}</span>
+                  <span className="m-row-sub">{v.path}</span>
+                </span>
+                <CaretRight size={14} weight="bold" className="m-chevron" />
+              </button>
+            ))}
+            {vaults?.length === 0 && <div className="m-cell m-muted">No vaults yet.</div>}
+          </div>
+          <div className="m-group">
+            <button className="m-cell" onClick={() => void pick()} disabled={!isTauri}>
+              <span className="m-cell-icon accent"><Folder size={21} /></span>
+              <span className="m-cell-title accent">Open a vault folder…</span>
+            </button>
+            <button className="m-cell" onClick={() => setCreating(true)}>
+              <span className="m-cell-icon accent"><FolderPlus size={21} /></span>
+              <span className="m-cell-title accent">New vault</span>
+            </button>
+          </div>
+          <p className="m-footnote">
+            To use a vault from the Obsidian app, choose Open a vault folder and pick it in Files, for example iCloud Drive, Obsidian, then your vault.
+          </p>
+          {error && <p className="m-footnote m-error">{error}</p>}
+        </Screen>
+      </div>
+      {creating && (
+        <Sheet
+          title="New vault"
+          onClose={() => setCreating(false)}
+          detents={["medium"]}
+          headerRight={
+            <button className="m-text-btn strong" onClick={() => void create()}>
+              Create
+            </button>
+          }
+        >
+          <div className="m-group">
+            <label className="m-field">
+              <span>Name</span>
+              <input autoFocus value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && void create()} />
+            </label>
+          </div>
+          <p className="m-footnote">Saved in Files under On My iPhone, Inkwell.</p>
+        </Sheet>
+      )}
+    </div>
+  );
+}

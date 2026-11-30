@@ -126,9 +126,11 @@ export function GraphCanvas({ settings, focus, compact }: Props) {
           minX = Math.min(minX, n.x!); maxX = Math.max(maxX, n.x!);
           minY = Math.min(minY, n.y!); maxY = Math.max(maxY, n.y!);
         }
-        const pad = compact ? 60 : 140;
+        // Leave room for labels, which hang below and to the sides of nodes.
+        const padX = compact ? 170 : 260;
+        const padY = compact ? 70 : 160;
         const vw = w / dpr, vh = h / dpr;
-        const tk = Math.min(compact ? 1.5 : 1.3, Math.max(0.2, Math.min(vw / (maxX - minX + pad), vh / (maxY - minY + pad))));
+        const tk = Math.min(compact ? 1.5 : 1.3, Math.max(0.2, Math.min(vw / (maxX - minX + padX), vh / (maxY - minY + padY))));
         const tx = -((minX + maxX) / 2) * tk;
         const ty = -((minY + maxY) / 2) * tk;
         st.t.k += (tk - st.t.k) * 0.12;

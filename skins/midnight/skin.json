@@ -1,0 +1,13 @@
+{
+  "name": "Midnight",
+  "description": "Example custom skin: deep blue, soft blur entrances.",
+  "colorScheme": "dark",
+  "swatch": ["#0f141b", "#121822", "#5ad1ff"],
+  "motion": {
+    "menuIn": { "opacity": [0, 1], "translateY": [-8, 0], "filter": ["blur(6px)", "blur(0px)"], "duration": 320, "ease": "outExpo" },
+    "menuOut": { "opacity": [1, 0], "duration": 120, "ease": "inQuad" },
+    "pageIn": { "opacity": [0, 1], "filter": ["blur(8px)", "blur(0px)"], "duration": 480, "ease": "outExpo" },
+    "listIn": { "opacity": [0, 1], "translateX": [-10, 0], "duration": 360, "ease": "outExpo", "stagger": 30 },
+    "toastIn": { "opacity": [0, 1], "translateY": [20, 0], "duration": 420, "ease": "outBack" }
+  }
+}

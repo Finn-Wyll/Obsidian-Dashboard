@@ -358,7 +358,7 @@ html:not(.native) .sidebar-top {
   margin-left: 6px;
 }
 
-.crumbs span {
+.crumbs .crumb {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -366,7 +366,7 @@ html:not(.native) .sidebar-top {
   border-radius: var(--r-sm);
 }
 
-.crumbs span:last-child {
+.crumbs > span:last-child .crumb {
   color: var(--text);
 }
 

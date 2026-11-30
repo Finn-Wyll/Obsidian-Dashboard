@@ -1,0 +1,25 @@
+/* Custom skins are active while :root[data-skin="custom-<folder name>"] is set. */
+:root[data-skin="custom-midnight"] {
+  --bg: #121822;
+  --bg-sidebar: rgba(15, 20, 27, 0.8);
+  --bg-sidebar-solid: #0f141b;
+  --bg-elevated: #18202c;
+  --bg-hover: rgba(90, 209, 255, 0.07);
+  --bg-active: rgba(90, 209, 255, 0.13);
+  --bg-subtle: #151c27;
+  --bg-callout: #1a2230;
+  --bg-code: #151c27;
+  --text: #e3ecf5;
+  --text-2: #8ea2b8;
+  --text-3: #5b6b7e;
+  --border: rgba(142, 162, 184, 0.14);
+  --border-strong: rgba(142, 162, 184, 0.24);
+  --accent: #5ad1ff;
+  --accent-text: #0b1118;
+  --accent-soft: rgba(90, 209, 255, 0.16);
+  --link: #e3ecf5;
+  --link-underline: rgba(90, 209, 255, 0.5);
+  --graph-node: #6c7f95;
+  --graph-edge: rgba(142, 162, 184, 0.18);
+  --graph-label: #c4d2e0;
+}

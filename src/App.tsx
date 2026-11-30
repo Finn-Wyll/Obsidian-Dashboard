@@ -81,7 +81,7 @@ function Toolbar({ sidebar, toggleSidebar }: { sidebar: boolean; toggleSidebar: 
         {crumbs.map((c, i) => (
           <span key={i} style={{ display: "contents" }}>
             {i > 0 && <span className="sep">/</span>}
-            <span>{c}</span>
+            <span className="crumb">{c}</span>
           </span>
         ))}
       </nav>

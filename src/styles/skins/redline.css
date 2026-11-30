@@ -1,1 +1,306 @@
-/* Redline skin: filled in after the core is complete. */
+/*
+ * Redline skin. Everything is scoped to :root[data-skin="redline"].
+ * One accent (alarm red); the cyan only ever appears inside glitch effects.
+ * Shapes: HUD-style clipped corners on panels and controls, no rounded radii.
+ */
+:root[data-skin="redline"] {
+  --font-display: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
+  --font-hud: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
+
+  --r-sm: 0px;
+  --r-md: 0px;
+  --r-lg: 0px;
+  --cut: 10px;
+
+  --bg: #0b0507;
+  --bg-sidebar: rgba(14, 6, 8, 0.86);
+  --bg-sidebar-solid: #0e0608;
+  --bg-elevated: #14080b;
+  --bg-hover: rgba(255, 42, 61, 0.08);
+  --bg-active: rgba(255, 42, 61, 0.16);
+  --bg-subtle: #10070a;
+  --bg-callout: #150a0d;
+  --bg-code: #12070a;
+  --text: #f4dde0;
+  --text-2: #b98087;
+  --text-3: #74434a;
+  --border: rgba(255, 42, 61, 0.16);
+  --border-strong: rgba(255, 42, 61, 0.32);
+  --accent: #ff2a3d;
+  --accent-text: #0b0507;
+  --accent-soft: rgba(255, 42, 61, 0.18);
+  --highlight: rgba(255, 42, 61, 0.32);
+  --danger: #ff5a2a;
+  --link: #ffd4d9;
+  --link-underline: rgba(255, 42, 61, 0.7);
+  --unresolved: #8a4a52;
+  --tag-bg: rgba(255, 42, 61, 0.14);
+  --tag-text: #ff6b79;
+  --shadow-menu: 0 0 0 1px rgba(255, 42, 61, 0.38), 0 18px 48px rgba(0, 0, 0, 0.6);
+  --shadow-panel: 0 0 0 1px rgba(255, 42, 61, 0.45), 0 0 60px rgba(255, 42, 61, 0.12), 0 30px 80px rgba(0, 0, 0, 0.7);
+  --scrim: rgba(5, 1, 2, 0.72);
+  --graph-node: #8f4750;
+  --graph-node-active: #ff2a3d;
+  --graph-edge: rgba(255, 42, 61, 0.22);
+  --graph-label: #e9b9bf;
+
+  --c-note: #ff2a3d;
+  --c-info: #ff6b79;
+  --c-todo: #ff6b79;
+  --c-tip: #ff8a3d;
+  --c-success: #ff8a3d;
+  --c-question: #ffb02e;
+  --c-warning: #ffb02e;
+  --c-failure: #ff2a3d;
+  --c-danger: #ff2a3d;
+  --c-bug: #ff2a3d;
+  --c-example: #ff6b79;
+  --c-quote: #b98087;
+  --c-abstract: #ff6b79;
+}
+
+/* Scanlines and a red vignette over everything (fixed, never scrolls, no input). */
+:root[data-skin="redline"] body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse at 50% 40%, transparent 55%, rgba(120, 0, 12, 0.28) 100%);
+  mix-blend-mode: screen;
+}
+
+:root[data-skin="redline"] body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 89;
+  pointer-events: none;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)' opacity='.5'/></svg>");
+  opacity: 0.05;
+}
+
+.rl-band {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 14vh;
+  z-index: 91;
+  pointer-events: none;
+  background: linear-gradient(to bottom, transparent, rgba(255, 42, 61, 0.05) 45%, rgba(255, 255, 255, 0.035) 50%, transparent);
+}
+
+/* HUD typography: labels in mono caps, body text stays readable sans. */
+:root[data-skin="redline"] .sidebar-section,
+:root[data-skin="redline"] .inspector h3,
+:root[data-skin="redline"] .menu-group-label,
+:root[data-skin="redline"] .home h2,
+:root[data-skin="redline"] .settings h3,
+:root[data-skin="redline"] .picker-list h2,
+:root[data-skin="redline"] table.base-table th {
+  font-family: var(--font-hud);
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  font-size: 10.5px;
+  color: var(--accent);
+}
+
+:root[data-skin="redline"] .page-title,
+:root[data-skin="redline"] .home h1,
+:root[data-skin="redline"] .picker-brand h1 {
+  font-family: var(--font-display);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  font-weight: 800;
+  text-shadow: -1px 0 rgba(255, 42, 61, 0.55), 1px 0 rgba(45, 226, 230, 0.35);
+}
+
+:root[data-skin="redline"] .page-title {
+  font-size: 34px;
+}
+
+:root[data-skin="redline"] .crumbs,
+:root[data-skin="redline"] .nav-item,
+:root[data-skin="redline"] .vault-switch,
+:root[data-skin="redline"] .saved-state,
+:root[data-skin="redline"] .text-btn,
+:root[data-skin="redline"] .menu-footer,
+:root[data-skin="redline"] .menu-item .hint {
+  font-family: var(--font-hud);
+  letter-spacing: 0.04em;
+}
+
+:root[data-skin="redline"] .crumbs > span:last-child .crumb {
+  color: var(--accent);
+}
+
+:root[data-skin="redline"] .note-editor [data-content-type="heading"] {
+  font-family: var(--font-display);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+:root[data-skin="redline"] .note-editor [data-content-type="heading"]::before {
+  content: "//";
+  position: absolute;
+  margin-left: -1.6em;
+  color: var(--accent);
+  opacity: 0.6;
+  font-size: 0.7em;
+  margin-top: 0.3em;
+}
+
+/* Clipped-corner panels: the HUD silhouette. */
+:root[data-skin="redline"] .menu,
+:root[data-skin="redline"] .dialog,
+:root[data-skin="redline"] .format-bar,
+:root[data-skin="redline"] .graph-controls,
+:root[data-skin="redline"] .bn-menu-dropdown,
+:root[data-skin="redline"] .toast {
+  clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut)));
+}
+
+:root[data-skin="redline"] .menu::before,
+:root[data-skin="redline"] .dialog::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 34px;
+  height: 2px;
+  background: var(--accent);
+  box-shadow: 0 0 10px var(--accent);
+}
+
+:root[data-skin="redline"] .menu,
+:root[data-skin="redline"] .dialog {
+  position: relative;
+  background:
+    linear-gradient(180deg, rgba(255, 42, 61, 0.06), transparent 40%),
+    var(--bg-elevated);
+}
+
+:root[data-skin="redline"] .primary-btn {
+  background: var(--accent);
+  color: var(--accent-text);
+  font-family: var(--font-hud);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  font-size: 12px;
+  font-weight: 700;
+  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px));
+  box-shadow: 0 0 18px rgba(255, 42, 61, 0.45);
+}
+
+:root[data-skin="redline"] .secondary-btn {
+  font-family: var(--font-hud);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  font-size: 12px;
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px));
+}
+
+:root[data-skin="redline"] .secondary-btn:hover,
+:root[data-skin="redline"] .primary-btn:hover {
+  text-shadow: -1px 0 rgba(255, 42, 61, 0.9), 1px 0 rgba(45, 226, 230, 0.8);
+}
+
+/* Active rows get a hot edge, like a selected target. */
+:root[data-skin="redline"] .tree-row[aria-current="page"],
+:root[data-skin="redline"] .nav-item[aria-current="page"],
+:root[data-skin="redline"] .menu-item[data-selected="true"] {
+  background: linear-gradient(90deg, rgba(255, 42, 61, 0.22), rgba(255, 42, 61, 0.04));
+  box-shadow: inset 2px 0 0 var(--accent);
+  color: #fff;
+}
+
+:root[data-skin="redline"] .tree-row:hover,
+:root[data-skin="redline"] .nav-item:hover {
+  text-shadow: -1px 0 rgba(255, 42, 61, 0.7), 1px 0 rgba(45, 226, 230, 0.5);
+}
+
+:root[data-skin="redline"] .vault-badge {
+  background: transparent !important;
+  color: var(--accent) !important;
+  box-shadow: inset 0 0 0 1px var(--accent);
+  font-family: var(--font-hud);
+}
+
+/* Callouts become warning panels. */
+:root[data-skin="redline"] .bn-block:has(> .node-callout) {
+  background: linear-gradient(90deg, rgba(255, 42, 61, 0.1), rgba(255, 42, 61, 0.02) 60%), var(--bg-callout);
+  box-shadow: inset 2px 0 0 var(--callout-color, var(--accent)), inset 0 0 0 1px var(--border);
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%);
+}
+
+:root[data-skin="redline"] .callout[data-titled="true"] .callout-content {
+  font-family: var(--font-hud);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+:root[data-skin="redline"] .wikilink-text {
+  text-decoration-color: var(--accent);
+}
+
+:root[data-skin="redline"] .wikilink:hover .wikilink-text {
+  color: #fff;
+  text-shadow: -1px 0 rgba(255, 42, 61, 0.9), 1px 0 rgba(45, 226, 230, 0.7);
+}
+
+:root[data-skin="redline"] .note-editor [data-content-type="quote"] {
+  border-left-color: var(--accent);
+}
+
+:root[data-skin="redline"] .bn-suggestion-decorator {
+  background: rgba(255, 42, 61, 0.16);
+  color: var(--accent);
+  font-family: var(--font-hud);
+}
+
+:root[data-skin="redline"] .local-graph,
+:root[data-skin="redline"] .recent-card {
+  background:
+    linear-gradient(rgba(255, 42, 61, 0.05) 1px, transparent 1px) 0 0 / 100% 22px,
+    linear-gradient(90deg, rgba(255, 42, 61, 0.05) 1px, transparent 1px) 0 0 / 22px 100%,
+    var(--bg-subtle);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
+:root[data-skin="redline"] .recent-card:hover {
+  box-shadow: inset 0 0 0 1px var(--accent), 0 0 24px rgba(255, 42, 61, 0.2);
+}
+
+:root[data-skin="redline"] ::selection {
+  background: rgba(255, 42, 61, 0.38);
+  color: #fff;
+}
+
+:root[data-skin="redline"] .note-editor .bn-editor {
+  caret-color: var(--accent);
+}
+
+:root[data-skin="redline"] .toast {
+  background: var(--accent);
+  color: var(--accent-text);
+  font-family: var(--font-hud);
+  letter-spacing: 0.04em;
+}
+
+/* Reduced transparency: drop the overlays. Reduced motion: keep the look, lose the noise. */
+@media (prefers-reduced-transparency: reduce) {
+  :root[data-skin="redline"] body::after,
+  :root[data-skin="redline"] body::before {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rl-band {
+    display: none;
+  }
+}

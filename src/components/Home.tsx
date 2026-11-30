@@ -8,6 +8,8 @@ function preview(content: string) {
   return splitFrontmatter(content)
     .body.replace(/^>\s*\[![^\]]+\][+-]?/gm, "")
     .replace(/!?\[\[([^\]|]+)(\|([^\]]+))?\]\]/g, (_, a, __, b) => b ?? a)
+    .replace(/^\s*\|?[\s:|-]+\|[\s:|-]*$/gm, "")
+    .replace(/\|/g, " ")
     .replace(/[#>*_`=~]|^\s*[-+]\s(\[.\]\s)?/gm, "")
     .replace(/\s+/g, " ")
     .trim()

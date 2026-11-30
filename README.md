@@ -1,0 +1,139 @@
+# Inkwell
+
+A native macOS app for writing in your Obsidian vault the way you would in Notion. Type `/` for headings, callouts, to-dos, tables and databases; type `[[` or `@` to link a page. Every page is still a plain Markdown file in your vault, so Obsidian's graph, backlinks, Bases and plugins keep working exactly as before.
+
+Built with Tauri 2 (Rust) and React. macOS is the focus; Windows and Linux builds come from the same code base when you want them.
+
+## What you get
+
+- **Notion-style editor**
+  - Type `/` for a grouped block menu with icons and Markdown hints. Your recently used blocks are pinned at the top, and you close it with Esc.
+  - "Press / to insert blocks" placeholders.
+  - Hover a block for **+** and **⋮⋮**: drag to move, click for Delete, Duplicate or Turn into.
+  - Selecting text shows a toolbar for Bold, Italic, Strikethrough, Code, Highlight and Link.
+  - Tab nests blocks. Markdown shortcuts still work if you ever want them.
+- **Obsidian callouts**: grey Notion-style boxes, with the type picked from Obsidian's callout types (click the icon). Toggles are collapsible callouts, so they fold in Obsidian too.
+- **Properties**: frontmatter shown as Notion-style rows for text, number, checkbox, date, list and tags. Comments and key order in your YAML are kept.
+- **Links**: `[[` or `@` opens a page picker with "New page". Links are underlined page names, and unresolved links are dimmed and create the page on click.
+- **Graph**: a full graph view, plus a local graph with depth 1 to 3 next to every page. It reads your vault's `.obsidian/graph.json` for colour groups and forces. You can drag nodes, scroll to pan, pinch or ⌘-scroll to zoom, and double-click to re-frame.
+- **Bases**: `.base` files open as Notion-style databases with table and card views, editable cells and "New page". `/database` creates one. Filters support `file.inFolder`, `file.hasTag`, `file.hasLink`, property comparisons and `and`/`or`/`not`. Anything else is reported rather than silently hiding pages.
+- **Embeds**: `![[image.png]]`, notes (including `#Heading` sections), audio, video and Bases.
+- **Navigation and files**
+  - Sidebar tree with drag-to-move, inline rename, right-click menu, and Move to trash with Undo.
+  - Back and forward buttons.
+  - ⌘K search across titles and text.
+  - Live reload when you edit the same file in Obsidian.
+- **Skins**: *Paper* (default; native, quiet, light and dark) and *Redline* (neon-noir HUD with glitch animations), plus your own.
+
+## How the Markdown stays clean
+
+| In the editor | Saved as |
+|---|---|
+| `/heading1` … `/heading4` | `#` … `####` |
+| Bulleted, numbered, to-do list | `-`, `1.`, `- [ ]` / `- [x]` |
+| Callout (untitled) | `> [!note]` then the text |
+| Callout with title | `> [!warning] Title` |
+| Toggle | `> [!note]- Title` (folded callout) |
+| Quote, Divider, Code, Table | `>`, `---`, fenced code, GFM table |
+| Link to page | `[[Page]]` (shortest unique path, like Obsidian) |
+| Image or file | `![[file.png]]`, saved in your attachment folder setting |
+| Database | `Name.base` + a `Name/` folder for its pages |
+| Math, hidden comment | `$$ … $$`, `%% … %%` |
+| Highlight | `==text==` |
+
+Rules that keep your vault safe:
+
+- **Opening a page never rewrites it.** A file is only written after you change something, and blocks you didn't touch are saved byte-for-byte as they were.
+- **Syntax Inkwell doesn't edit visually** (raw HTML, math, comments, inline images) is kept verbatim as a locked block or chip.
+- **Footnotes, block IDs (`^id`), inline math and tags** are left exactly as written.
+- **Invalid YAML frontmatter** is shown read-only and never rewritten.
+- **Saves are atomic** (write to a temp file, then rename).
+
+The converter has round-trip tests for every construct in the table: `npm test`.
+
+## Obsidian integration
+
+- **Vaults.** The picker lists the vaults Obsidian already knows about (from Obsidian's `obsidian.json`). You can also open any folder or create a new vault.
+- **Official Obsidian CLI** (`obsidian`), used when it is installed and Obsidian is running:
+  - Renames and moves go through `obsidian move`, so Obsidian updates every link to the page.
+  - "Open in Obsidian" uses `obsidian open`.
+  - Without the CLI, Inkwell updates links itself and falls back to `obsidian://` links.
+  - To turn the CLI on, in Obsidian go to **Settings → General → Command line interface**.
+- **Obsidian Headless** (`ob`): when it's installed, the sidebar shows **Sync now**, which runs `ob sync` for the open vault. To set it up:
+
+  ```bash
+  npm install -g obsidian-headless
+  ```
+
+  ```bash
+  ob login
+  ```
+
+  Don't run the desktop app's Sync and Headless Sync on the same vault on the same Mac.
+
+Settings (⌘,) shows whether each tool was found.
+
+## Skins
+
+A skin restyles the app through CSS tokens and replaces its animations through named motion hooks: `menuIn`, `menuOut`, `dialogIn`, `dialogOut`, `pageIn`, `listIn`, `toastIn`, `toastOut`, `headingIn` and `press`. A skin can also run an `ambient` effect. All motion respects **Reduce motion** (plain cross-fades, no ambient effects) and **Reduce transparency**.
+
+**Custom skins** are folders in `~/Library/Application Support/Inkwell/skins/`. Use **Settings → Open skins folder**, then **Reload skins**. Each folder holds:
+
+- `skin.json`: name, description, `colorScheme`, swatch, and motion as anime.js parameters. Motion is declarative, so a downloaded skin can never run code.
+- `skin.css`: styles scoped to `:root[data-skin="custom-<folder name>"]`.
+
+See [`skins/midnight`](skins/midnight) for a complete example.
+
+**Redline** (built in) is an original neon-noir HUD inspired by the cyberpsychosis look in cyberpunk fiction:
+
+- alarm red on black, with scanlines, film grain and a rolling scan band
+- clipped HUD corners
+- pages that boot in sliced and RGB-split
+- labels that decode from block noise
+- CRT power-on and power-off dialogs
+- a UI that glitches every few seconds (paused while you type, and never touching the text you're editing)
+
+## Develop
+
+```bash
+npm install
+```
+
+```bash
+npm run tauri dev
+```
+
+`npm run dev` runs the UI alone in a browser with an in-memory demo vault, which is handy for UI work.
+
+```bash
+npm test
+```
+
+```bash
+npm run tauri build
+```
+
+The last command produces `src-tauri/target/release/bundle/macos/Inkwell.app` and a `.dmg`. Building needs Node 22+, Rust, and Xcode Command Line Tools.
+
+CI (`.github/workflows/build.yml`) runs the tests and builds a universal (Apple silicon + Intel) `.dmg` on every push; download it from the run's artifacts. The build is not signed yet, so the first time, right-click the app and choose **Open**.
+
+## Project layout
+
+```
+src/
+  lib/markdown/   Obsidian Markdown ⇄ editor blocks (+ tests)
+  lib/vault/      vault store, link resolution and rename rewriting (+ tests)
+  lib/bases/      .base parsing and filter evaluation (+ tests)
+  lib/graph/      graph model and graph.json settings
+  lib/skins/      skin registry, motion hooks, Paper + Redline
+  lib/backend/    Tauri bridge and the in-browser demo vault
+  components/     app UI; components/editor/ is the Notion-style editor
+src-tauri/        Rust: file I/O, watcher, vault discovery, Obsidian CLI + Headless
+skins/midnight/   example custom skin
+```
+
+## Known limits
+
+- Notion features that Markdown can't store are left out: text and background colours, columns, underline and synced blocks.
+- Bases support the common filters and the table and card views. Formulas and summaries show in Obsidian but not yet here.
+- `.canvas` files open in Obsidian.

@@ -67,15 +67,11 @@ jobs:
       # Simulator build: compiles the Rust core, the Swift plugin and the app
       # without a signing certificate. Device builds need an Apple team ID.
       - name: Build for the iOS Simulator
-        run: |
-          cd src-tauri/gen/apple
-          PROJECT=$(ls -d *.xcodeproj | head -1)
-          SCHEME=$(xcodebuild -list -project "$PROJECT" | awk '/Schemes:/{getline; gsub(/^ +/,""); print; exit}')
-          echo "Building $PROJECT ($SCHEME)"
-          xcodebuild -project "$PROJECT" -scheme "$SCHEME" -sdk iphonesimulator -configuration debug \
-            -arch arm64 -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+        run: npx tauri ios build --debug --target aarch64-sim --ci
+      - name: Locate the app
+        run: find src-tauri/gen/apple -name "*.app" -maxdepth 8 -type d | head
       - uses: actions/upload-artifact@v4
         with:
           name: Inkwell-iOS-Simulator
-          path: src-tauri/gen/apple/build/Build/Products/**/*.app
+          path: src-tauri/gen/apple/build/**/*.app
           if-no-files-found: error

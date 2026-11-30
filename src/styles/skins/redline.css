@@ -137,20 +137,97 @@
   color: var(--accent);
 }
 
-:root[data-skin="redline"] .note-editor [data-content-type="heading"] {
-  font-family: var(--font-display);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+/* Headings as HUD section headers: numbered readout, chromatic title, scan rule. */
+:root[data-skin="redline"] .note-editor .bn-editor {
+  counter-reset: rl-sec rl-sub;
 }
 
-:root[data-skin="redline"] .note-editor [data-content-type="heading"]::before {
-  content: "//";
+:root[data-skin="redline"] .note-editor [data-content-type="heading"] {
+  position: relative;
+  font-family: var(--font-display);
+  text-transform: uppercase;
+}
+
+:root[data-skin="redline"] .note-editor [data-content-type="heading"] .bn-inline-content {
+  letter-spacing: 0.03em;
+}
+
+/* H1: readout label, red/cyan split title, a rule with a hot segment and an end tick. */
+:root[data-skin="redline"] .note-editor [data-content-type="heading"]:is(:not([data-level]), [data-level="1"]) {
+  counter-increment: rl-sec;
+  counter-set: rl-sub 0;
+  margin-top: 18px;
+  padding: 22px 0 10px;
+  background:
+    linear-gradient(var(--accent), var(--accent)) left bottom / 56px 2px no-repeat,
+    linear-gradient(var(--accent), var(--accent)) right bottom / 2px 8px no-repeat,
+    linear-gradient(90deg, rgba(255, 42, 61, 0.55), rgba(255, 42, 61, 0.12) 70%, rgba(255, 42, 61, 0.3)) left bottom / 100% 1px no-repeat;
+}
+
+:root[data-skin="redline"] .note-editor [data-content-type="heading"]:is(:not([data-level]), [data-level="1"])::before {
+  content: "// SEC_" counter(rl-sec, decimal-leading-zero);
   position: absolute;
-  margin-left: -1.6em;
+  top: 4px;
+  left: 0;
+  font: 700 10.5px/1 var(--font-hud);
+  letter-spacing: 0.22em;
   color: var(--accent);
-  opacity: 0.6;
-  font-size: 0.7em;
-  margin-top: 0.3em;
+  text-shadow: 0 0 8px rgba(255, 42, 61, 0.6);
+}
+
+:root[data-skin="redline"] .note-editor [data-content-type="heading"]:is(:not([data-level]), [data-level="1"]) .bn-inline-content {
+  font-size: 0.86em;
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  font-weight: 800;
+  color: #ffe9ec;
+  text-shadow: -1.5px 0 rgba(255, 42, 61, 0.7), 1.5px 0 rgba(45, 226, 230, 0.35), 0 0 18px rgba(255, 42, 61, 0.25);
+}
+
+/* H2: a glowing rail and a tint plate that fades out, with a clipped corner. */
+:root[data-skin="redline"] .note-editor [data-content-type="heading"][data-level="2"] {
+  counter-increment: rl-sub;
+  margin-top: 0.8em;
+  padding: 0.3em 0.6em 0.3em 0.85em;
+  background: linear-gradient(90deg, rgba(255, 42, 61, 0.16), rgba(255, 42, 61, 0.04) 60%, transparent);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 10px 100%, 0 calc(100% - 10px));
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+:root[data-skin="redline"] .note-editor [data-content-type="heading"][data-level="2"]::after {
+  content: counter(rl-sec, decimal-leading-zero) "." counter(rl-sub);
+  position: absolute;
+  top: 50%;
+  right: 0.6em;
+  transform: translateY(-50%);
+  font: 600 10px/1 var(--font-hud);
+  letter-spacing: 0.18em;
+  color: var(--text-3);
+}
+
+:root[data-skin="redline"] .note-editor [data-content-type="heading"][data-level="2"] .bn-inline-content {
+  font-weight: 750;
+  color: var(--text);
+  padding-right: 3.5em;
+}
+
+/* H3 and below: an inline chevron tag in the accent. */
+:root[data-skin="redline"] .note-editor [data-content-type="heading"]:is([data-level="3"], [data-level="4"], [data-level="5"], [data-level="6"]) .bn-inline-content {
+  color: var(--accent);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+
+:root[data-skin="redline"] .note-editor [data-content-type="heading"]:is([data-level="3"], [data-level="4"], [data-level="5"], [data-level="6"]) .bn-inline-content:not(:has(> .ProseMirror-trailingBreak:only-child))::before {
+  content: "\25B8";
+  margin-right: 0.45em;
+  letter-spacing: 0;
+  color: var(--accent);
+  text-shadow: 0 0 8px rgba(255, 42, 61, 0.7);
+}
+
+:root[data-skin="redline"] .note-editor [data-content-type="heading"]:is([data-level="4"], [data-level="5"], [data-level="6"]) .bn-inline-content {
+  color: var(--text-2);
 }
 
 /* Clipped-corner panels: the HUD silhouette. */

@@ -148,6 +148,47 @@ fn open_vault(app: tauri::AppHandle, path: String) -> CmdResult<VaultInfo> {
     Ok(vault_info(&p, path.clone(), None))
 }
 
+/// Adds a folder to Obsidian's own vault list (`obsidian.json`), so it shows
+/// up in Obsidian's vault switcher like any vault Obsidian created itself.
+/// Existing entries are kept as they are; the file is written atomically.
+#[cfg(desktop)]
+fn register_with_obsidian(root: &Path) -> CmdResult<()> {
+    use std::hash::{Hash, Hasher};
+    let file = dirs::config_dir().ok_or("No config directory")?.join("obsidian").join("obsidian.json");
+    let mut json: serde_json::Value = fs::read_to_string(&file)
+        .ok()
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or_else(|| serde_json::json!({}));
+    if !json.is_object() {
+        return Err("Obsidian's vault list isn't in the expected format; left it untouched.".into());
+    }
+    let path = root.to_string_lossy().into_owned();
+    let vaults = json
+        .as_object_mut()
+        .unwrap()
+        .entry("vaults")
+        .or_insert_with(|| serde_json::json!({}));
+    let Some(map) = vaults.as_object_mut() else {
+        return Err("Obsidian's vault list isn't in the expected format; left it untouched.".into());
+    };
+    if map.values().any(|v| v.get("path").and_then(|p| p.as_str()) == Some(path.as_str())) {
+        return Ok(());
+    }
+    // Obsidian uses 16 hex characters as vault ids.
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    path.hash(&mut h);
+    SystemTime::now().hash(&mut h);
+    let id = format!("{:016x}", h.finish());
+    let ts = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0);
+    map.insert(id, serde_json::json!({ "path": path, "ts": ts }));
+    if let Some(dir) = file.parent() {
+        fs::create_dir_all(dir).map_err(err)?;
+    }
+    let tmp = file.with_extension("json.inkwell-tmp");
+    fs::write(&tmp, serde_json::to_string(&json).map_err(err)?).map_err(err)?;
+    fs::rename(&tmp, &file).map_err(err)
+}
+
 #[tauri::command]
 fn create_vault(app: tauri::AppHandle, parent: String, name: String) -> CmdResult<VaultInfo> {
     let name = name.trim();
@@ -166,6 +207,9 @@ fn create_vault(app: tauri::AppHandle, parent: String, name: String) -> CmdResul
     fs::create_dir_all(root.join(".obsidian")).map_err(err)?;
     fs::write(root.join(".obsidian").join("app.json"), "{}\n").map_err(err)?;
     allow_assets(&app, &root);
+    // Make it a real Obsidian vault: listed in Obsidian's vault switcher.
+    #[cfg(desktop)]
+    register_with_obsidian(&root)?;
     let path = root.to_string_lossy().into_owned();
     Ok(vault_info(&root, path, None))
 }
@@ -643,4 +687,34 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("error while running Inkwell");
+}
+
+#[cfg(all(test, desktop, target_os = "linux"))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn registers_a_new_vault_with_obsidian_and_keeps_existing_ones() {
+        let tmp = std::env::temp_dir().join(format!("inkwell-test-{}", now_ms()));
+        let cfg = tmp.join("config");
+        fs::create_dir_all(cfg.join("obsidian")).unwrap();
+        fs::write(
+            cfg.join("obsidian/obsidian.json"),
+            r#"{"vaults":{"abc":{"path":"/old/vault","ts":1,"open":true}},"frame":"native"}"#,
+        )
+        .unwrap();
+        std::env::set_var("XDG_CONFIG_HOME", &cfg);
+        let vault = tmp.join("New Vault");
+        fs::create_dir_all(&vault).unwrap();
+        register_with_obsidian(&vault).unwrap();
+        register_with_obsidian(&vault).unwrap(); // idempotent
+        let json: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(cfg.join("obsidian/obsidian.json")).unwrap()).unwrap();
+        let vaults = json["vaults"].as_object().unwrap();
+        assert_eq!(vaults.len(), 2);
+        assert_eq!(json["frame"], "native");
+        assert!(vaults.values().any(|v| v["path"] == vault.to_string_lossy().as_ref()));
+        assert_eq!(vaults["abc"]["open"], true);
+        let _ = fs::remove_dir_all(tmp);
+    }
 }

@@ -100,6 +100,21 @@ class FolderAccessPlugin: Plugin, UIDocumentPickerDelegate {
     invoke.resolve()
   }
 
+  /// Bookmark a folder inside one we already have access to (e.g. a new vault).
+  @objc public func remember(_ invoke: Invoke) throws {
+    let args = try invoke.parseArgs(ForgetArgs.self)
+    let url = URL(fileURLWithPath: args.path, isDirectory: true)
+    do {
+      let data = try url.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil)
+      var all = saved()
+      all[url.path] = data
+      save(all)
+      invoke.resolve()
+    } catch {
+      invoke.reject("Couldn't keep access to \(url.lastPathComponent): \(error.localizedDescription)")
+    }
+  }
+
   /// iCloud keeps some files as ".Name.md.icloud" placeholders until they are
   /// opened. Ask iOS to download them so the vault is complete.
   private func downloadPlaceholders(_ root: URL) {

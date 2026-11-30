@@ -1,4 +1,5 @@
 import { animate, stagger } from "animejs";
+import { useEffect, useState } from "react";
 import { create } from "zustand";
 import { paperMotion } from "./paperMotion";
 import type { CustomSkinManifest, MotionContext, MotionHook, Skin, SkinEvent, SkinMotion } from "./types";
@@ -126,4 +127,33 @@ export function emitSkinEvent(name: SkinEvent, origin?: Element | DOMRect | null
   } catch {
     /* effects must never break the app */
   }
+}
+
+function systemDark() {
+  return typeof matchMedia !== "undefined" && matchMedia("(prefers-color-scheme: dark)").matches;
+}
+
+/**
+ * The one colour scheme everything should agree on: the skin's own (when it
+ * forces one), else the user's Appearance choice, else the system.
+ */
+export function effectiveScheme(): "light" | "dark" {
+  const forced = activeSkin().colorScheme;
+  if (forced) return forced;
+  const pref = useSkin.getState().scheme;
+  if (pref !== "system") return pref;
+  return systemDark() ? "dark" : "light";
+}
+
+/** React hook form of effectiveScheme(), updating on skin, setting or system changes. */
+export function useEffectiveScheme(): "light" | "dark" {
+  useSkin((s) => s.skinId + s.scheme + s.custom.length);
+  const [, bump] = useState(0);
+  useEffect(() => {
+    const mq = matchMedia("(prefers-color-scheme: dark)");
+    const on = () => bump((n) => n + 1);
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
+  return effectiveScheme();
 }

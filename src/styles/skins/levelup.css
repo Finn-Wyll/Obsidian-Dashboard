@@ -89,22 +89,56 @@
 :root[data-skin="levelup"] .picker-brand h1,
 :root[data-skin="levelup"] .m-large-title {
   font-weight: 900;
-  font-style: italic;
   text-transform: uppercase;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.005em;
   color: var(--ink);
-  text-shadow: 3px 3px 0 var(--accent);
+  text-shadow: 3px 3px 0 #ffd400;
 }
 
+/* Headings are comic caption boxes: upright, bold, boxed in ink. */
 :root[data-skin="levelup"] .note-editor [data-content-type="heading"] {
   font-weight: 900;
-  font-style: italic;
   text-transform: uppercase;
+  letter-spacing: 0.01em;
+  line-height: 1.15;
 }
 
-:root[data-skin="levelup"] .note-editor [data-content-type="heading"] .bn-inline-content {
-  display: inline;
-  background: linear-gradient(transparent 62%, var(--highlight) 62%);
+:root[data-skin="levelup"] .note-editor .bn-block-content[data-content-type="heading"] {
+  padding-block: 8px 6px;
+}
+
+:root[data-skin="levelup"] .note-editor [data-content-type="heading"]:not([data-level]) .bn-inline-content,
+:root[data-skin="levelup"] .note-editor [data-content-type="heading"][data-level="1"] .bn-inline-content {
+  display: inline-block;
+  padding: 4px 14px 5px;
+  background: #ffd400;
+  color: var(--ink);
+  border: 2.5px solid var(--ink);
+  box-shadow: 4px 4px 0 var(--ink);
+  transform: rotate(-1deg);
+}
+
+:root[data-skin="levelup"] .note-editor [data-content-type="heading"][data-level="2"] .bn-inline-content {
+  display: inline-block;
+  padding: 3px 12px 4px;
+  background: var(--ink);
+  color: #fff;
+  box-shadow: 3px 3px 0 var(--accent);
+  transform: rotate(0.6deg);
+}
+
+:root[data-skin="levelup"] .note-editor [data-content-type="heading"][data-level="3"] .bn-inline-content {
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-color: var(--ink);
+  text-decoration-thickness: 3px;
+  text-underline-offset: 5px;
+}
+
+:root[data-skin="levelup"] .note-editor [data-content-type="heading"][data-level="4"],
+:root[data-skin="levelup"] .note-editor [data-content-type="heading"][data-level="5"],
+:root[data-skin="levelup"] .note-editor [data-content-type="heading"][data-level="6"] {
+  letter-spacing: 0.04em;
 }
 
 :root[data-skin="levelup"] .sidebar-section,

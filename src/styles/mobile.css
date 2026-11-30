@@ -835,3 +835,51 @@ html.mobile .dialog.settings {
     --m-separator: rgba(127, 127, 127, 0.7);
   }
 }
+
+/* Drag to reorder: a grip beside the block being edited (iOS reorder control) */
+.m-page-screen .m-scroll {
+  position: relative;
+}
+
+.m-page-screen .page {
+  padding-left: 32px;
+}
+
+.m-drag-grip {
+  position: absolute;
+  left: 2px;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-3);
+  touch-action: none;
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: color 120ms ease-out, background-color 120ms ease-out, transform 100ms ease-out;
+}
+
+.m-drag-grip[data-pressed="true"] {
+  color: var(--accent);
+  background: var(--bg-hover, rgba(127, 127, 127, 0.12));
+  transform: scale(0.94);
+}
+
+.m-page-screen .bn-block-outer.m-dragging {
+  position: relative;
+  z-index: 4;
+  border-radius: 10px;
+  background: var(--bg);
+  box-shadow: var(--shadow-menu);
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .m-drag-grip { transition: none; }
+}

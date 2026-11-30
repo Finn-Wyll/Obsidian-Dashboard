@@ -29,6 +29,7 @@ import { Screen } from "./Screen";
 import { Sheet } from "./Sheet";
 import { SwipeRow } from "./SwipeRow";
 import { KeyboardToolbar } from "./KeyboardToolbar";
+import { BlockDrag } from "./BlockDrag";
 
 const VISIBLE = /\.(md|base)$/i;
 
@@ -289,9 +290,11 @@ export function PageScreen({ path, backLabel }: { path: string; backLabel: strin
   const [more, setMore] = useState(false);
   const [renaming, setRenaming] = useState(false);
   const title = path.split("/").pop()!.replace(/\.(md|base)$/i, "");
+  const scrollRef = useRef<HTMLDivElement>(null);
   return (
     <Screen
       title={title}
+      scrollRef={scrollRef}
       backLabel={backLabel}
       largeTitle={false}
       collapseOn=".page-title"
@@ -308,6 +311,7 @@ export function PageScreen({ path, backLabel }: { path: string; backLabel: strin
       }
     >
       <NotePage path={path} mobile editorOut={setEditor} />
+      <BlockDrag editor={editor} scrollRef={scrollRef} />
       <KeyboardToolbar editor={editor} />
       {info && <InfoSheet path={path} onClose={() => setInfo(false)} />}
       {renaming && <RenameSheet path={path} onClose={() => setRenaming(false)} />}
@@ -508,7 +512,7 @@ export function VaultsScreen() {
           detents={["medium"]}
           headerRight={
             <button className="m-text-btn strong" onClick={() => void create()}>
-              Create
+              Choose location
             </button>
           }
         >
@@ -518,7 +522,7 @@ export function VaultsScreen() {
               <input autoFocus value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && void create()} />
             </label>
           </div>
-          <p className="m-footnote">Saved in Files under On My iPhone, Inkwell.</p>
+          <p className="m-footnote">Next, choose where to put it. Pick the Obsidian folder in iCloud Drive (or On My iPhone) so the Obsidian app sees the new vault too.</p>
         </Sheet>
       )}
     </div>

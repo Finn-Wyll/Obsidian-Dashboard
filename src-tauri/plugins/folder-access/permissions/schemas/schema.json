@@ -319,6 +319,18 @@
           "markdownDescription": "Denies the pick command without any pre-configured scope."
         },
         {
+          "description": "Enables the remember command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-remember",
+          "markdownDescription": "Enables the remember command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the remember command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-remember",
+          "markdownDescription": "Denies the remember command without any pre-configured scope."
+        },
+        {
           "description": "Enables the restore command without any pre-configured scope.",
           "type": "string",
           "const": "allow-restore",
@@ -331,10 +343,10 @@
           "markdownDescription": "Denies the restore command without any pre-configured scope."
         },
         {
-          "description": "Lets the app pick a vault folder and reopen folders picked earlier.\n#### This default permission set includes:\n\n- `allow-pick`\n- `allow-restore`\n- `allow-forget`",
+          "description": "Lets the app pick a vault folder and reopen folders picked earlier.\n#### This default permission set includes:\n\n- `allow-pick`\n- `allow-restore`\n- `allow-forget`\n- `allow-remember`",
           "type": "string",
           "const": "default",
-          "markdownDescription": "Lets the app pick a vault folder and reopen folders picked earlier.\n#### This default permission set includes:\n\n- `allow-pick`\n- `allow-restore`\n- `allow-forget`"
+          "markdownDescription": "Lets the app pick a vault folder and reopen folders picked earlier.\n#### This default permission set includes:\n\n- `allow-pick`\n- `allow-restore`\n- `allow-forget`\n- `allow-remember`"
         }
       ]
     }

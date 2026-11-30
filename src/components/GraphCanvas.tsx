@@ -11,7 +11,7 @@ import {
 import { useEffect, useRef } from "react";
 import { buildGraph, type GLink, type GNode, type GraphSettings } from "../lib/graph/graphData";
 import { useVault } from "../lib/vault/store";
-import { useSkin, prefersReducedMotion } from "../lib/skins/registry";
+import { useSkin, prefersReducedMotion, useEffectiveScheme } from "../lib/skins/registry";
 
 type Props = {
   settings: GraphSettings;
@@ -35,7 +35,7 @@ export function GraphCanvas({ settings, focus, compact }: Props) {
   const files = useVault((s) => s.files);
   const current = useVault((s) => (s.view.kind === "note" ? s.view.path : ""));
   const skinId = useSkin((s) => s.skinId);
-  const scheme = useSkin((s) => s.scheme);
+  const scheme = useEffectiveScheme();
   const state = useRef({
     t: { x: 0, y: 0, k: compact ? 0.9 : 0.8 },
     hover: null as GNode | null,

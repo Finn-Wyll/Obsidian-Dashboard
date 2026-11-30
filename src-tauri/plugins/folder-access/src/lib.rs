@@ -107,9 +107,32 @@ async fn forget<R: Runtime>(app: tauri::AppHandle<R>, path: String) -> Result<()
     }
 }
 
+/// Keep access to a folder created inside an already-picked folder
+/// (a new vault made in iCloud Drive > Obsidian), across launches.
+#[tauri::command]
+async fn remember<R: Runtime>(app: tauri::AppHandle<R>, path: String) -> Result<(), String> {
+    #[cfg(target_os = "ios")]
+    {
+        let handle = app.state::<Handle<R>>().0.clone();
+        return tauri::async_runtime::spawn_blocking(move || {
+            handle
+                .run_mobile_plugin::<serde_json::Value>("remember", ForgetArgs { path })
+                .map(|_| ())
+                .map_err(|e| e.to_string())
+        })
+        .await
+        .map_err(|e| e.to_string())?;
+    }
+    #[cfg(not(target_os = "ios"))]
+    {
+        let _ = (app, ForgetArgs { path });
+        Ok(())
+    }
+}
+
 pub fn init<R: Runtime>() -> TauriPlugin<R> {
     Builder::new("folder-access")
-        .invoke_handler(tauri::generate_handler![pick, restore, forget])
+        .invoke_handler(tauri::generate_handler![pick, restore, forget, remember])
         .setup(|app, api| {
             #[cfg(target_os = "ios")]
             {

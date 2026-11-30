@@ -1,0 +1,213 @@
+/*
+ * Lists in the editor: bullets, numbers and to-do checkboxes, skinnable.
+ * Bullet glyphs come from BlockNote's --bn-bullet-marker variable; numbers
+ * from its ::before marker; checkboxes are drawn with CSS (no images) so
+ * every skin can restyle them.
+ */
+
+.note-editor {
+  --list-bullet-1: "•";
+  --list-bullet-2: "◦";
+  --list-bullet-3: "▪";
+  --list-marker: var(--text-2);
+  --list-number: var(--text-2);
+  --check-size: 17px;
+  --check-radius: 5px;
+  --check-border: 1.5px solid var(--border-strong);
+  --check-bg: transparent;
+  --check-on: var(--accent);
+  --check-tick: var(--accent-text);
+  --check-shadow: none;
+}
+
+/* BlockNote sets the marker on every list group; ours wins by specificity. */
+.note-editor .bn-block-group {
+  --bn-bullet-marker: var(--list-bullet-1);
+}
+
+.note-editor [data-content-type="bulletListItem"] ~ .bn-block-group {
+  --bn-bullet-marker: var(--list-bullet-2);
+}
+
+.note-editor [data-content-type="bulletListItem"] ~ .bn-block-group [data-content-type="bulletListItem"] ~ .bn-block-group {
+  --bn-bullet-marker: var(--list-bullet-3);
+}
+
+.note-editor .bn-block-content[data-content-type="bulletListItem"]::before {
+  color: var(--list-marker);
+}
+
+.note-editor .bn-block-content[data-content-type="numberedListItem"]::before {
+  color: var(--list-number);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Checkbox, drawn so skins can style it. */
+.note-editor .bn-block-content[data-content-type="checkListItem"] > div > input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  flex: none;
+  width: var(--check-size);
+  height: var(--check-size);
+  margin: 3px 9px 0 3px;
+  border: var(--check-border);
+  border-radius: var(--check-radius);
+  background: var(--check-bg);
+  box-shadow: var(--check-shadow);
+  cursor: pointer;
+  transition: background-color 140ms ease-out, border-color 140ms ease-out, transform 120ms ease-out;
+}
+
+.note-editor .bn-block-content[data-content-type="checkListItem"] > div > input[type="checkbox"]:active {
+  transform: scale(0.9);
+}
+
+.note-editor .bn-block-content[data-content-type="checkListItem"] > div > input[type="checkbox"]:checked {
+  background: var(--check-on);
+  border-color: transparent;
+}
+
+/* The tick: a rotated corner, drawn with borders. */
+.note-editor .bn-block-content[data-content-type="checkListItem"] > div > input[type="checkbox"]::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 45%;
+  width: 28%;
+  height: 52%;
+  border: solid var(--check-tick);
+  border-width: 0 2px 2px 0;
+  transform: translate(-50%, -50%) rotate(45deg) scale(0);
+  transition: transform 160ms cubic-bezier(0.2, 0.9, 0.3, 1.3);
+}
+
+.note-editor .bn-block-content[data-content-type="checkListItem"] > div > input[type="checkbox"]:checked::before {
+  transform: translate(-50%, -50%) rotate(45deg) scale(1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .note-editor .bn-block-content[data-content-type="checkListItem"] > div > input[type="checkbox"]::before {
+    transition: none;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Redline: chevrons, monospace numbers, square glowing boxes.        */
+
+:root[data-skin="redline"] .note-editor {
+  --list-bullet-1: "▸";
+  --list-bullet-2: "›";
+  --list-bullet-3: "–";
+  --list-marker: var(--accent);
+  --list-number: var(--accent);
+  --check-radius: 0;
+  --check-border: 1.5px solid var(--accent);
+  --check-on: var(--accent);
+  --check-tick: #0b0507;
+  --check-shadow: 0 0 8px rgba(255, 42, 61, 0.35);
+}
+
+:root[data-skin="redline"] .note-editor .bn-block-content[data-content-type="numberedListItem"]::before {
+  font-family: var(--font-hud);
+  font-size: 0.85em;
+}
+
+/* ------------------------------------------------------------------ */
+/* Level Up: ink diamonds, numbers in comic badges, chunky checkboxes. */
+
+:root[data-skin="levelup"] .note-editor {
+  --list-bullet-1: "◆";
+  --list-bullet-2: "◇";
+  --list-bullet-3: "▸";
+  --list-marker: var(--ink);
+  --check-size: 18px;
+  --check-radius: 3px;
+  --check-border: 2.5px solid var(--ink);
+  --check-bg: #fff;
+  --check-on: #ffd400;
+  --check-tick: var(--ink);
+  --check-shadow: 2px 2px 0 var(--ink);
+}
+
+:root[data-skin="levelup"] .note-editor .bn-block-content[data-content-type="bulletListItem"]::before {
+  font-size: 0.8em;
+}
+
+:root[data-skin="levelup"] .note-editor .bn-block-content[data-content-type="numberedListItem"]::before {
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px;
+  margin: 1px 8px 0 0;
+  border-radius: 11px;
+  align-items: center;
+  background: var(--ink);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 900;
+  box-shadow: 2px 2px 0 var(--accent);
+}
+
+:root[data-skin="levelup"] .note-editor .bn-block-content[data-content-type="checkListItem"] > div > input[type="checkbox"]::before {
+  border-width: 0 3px 3px 0;
+}
+
+:root[data-skin="levelup"] .note-editor [data-content-type="checkListItem"][data-checked="true"] .bn-inline-content {
+  text-decoration-thickness: 2px;
+  text-decoration-color: var(--accent);
+}
+
+/* ------------------------------------------------------------------ */
+/* Glam: hearts and sparkles, round glossy checkboxes.                */
+
+:root[data-skin="glam"] .note-editor {
+  --list-bullet-1: "♥";
+  --list-bullet-2: "✦";
+  --list-bullet-3: "•";
+  --list-marker: var(--accent);
+  --list-number: var(--accent);
+  --check-radius: 50%;
+  --check-border: 2px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  --check-on: radial-gradient(120% 90% at 30% 20%, rgba(255, 255, 255, 0.55), transparent 50%), linear-gradient(180deg, #ff5fb8, #e6007e);
+  --check-tick: #fff;
+  --check-shadow: 0 2px 6px rgba(230, 0, 126, 0.18);
+}
+
+:root[data-skin="glam"] .note-editor .bn-block-content[data-content-type="bulletListItem"]::before {
+  font-size: 0.9em;
+}
+
+:root[data-skin="glam"] .note-editor .bn-block-content[data-content-type="numberedListItem"]::before {
+  font-weight: 800;
+}
+
+/* ------------------------------------------------------------------ */
+/* Into Place: every bullet a different wax colour, like pieces.      */
+
+:root[data-skin="intoplace"] .note-editor {
+  --list-bullet-1: "●";
+  --list-bullet-2: "●";
+  --list-bullet-3: "●";
+  --list-number: var(--wax-yolk);
+  --check-radius: 5px;
+  --check-border: 1.5px solid rgba(244, 237, 227, 0.3);
+  --check-on: linear-gradient(135deg, var(--wax-red), var(--wax-orange) 55%, var(--wax-yolk));
+  --check-tick: #1a0f05;
+}
+
+:root[data-skin="intoplace"] .note-editor .bn-block-content[data-content-type="bulletListItem"]::before {
+  font-size: 0.78em;
+  color: var(--wax-orange);
+}
+
+:root[data-skin="intoplace"] .note-editor .bn-block-outer:nth-child(7n + 2) > .bn-block > .bn-block-content[data-content-type="bulletListItem"]::before { color: var(--wax-yolk); }
+:root[data-skin="intoplace"] .note-editor .bn-block-outer:nth-child(7n + 3) > .bn-block > .bn-block-content[data-content-type="bulletListItem"]::before { color: var(--wax-moss); }
+:root[data-skin="intoplace"] .note-editor .bn-block-outer:nth-child(7n + 4) > .bn-block > .bn-block-content[data-content-type="bulletListItem"]::before { color: var(--wax-blue); }
+:root[data-skin="intoplace"] .note-editor .bn-block-outer:nth-child(7n + 5) > .bn-block > .bn-block-content[data-content-type="bulletListItem"]::before { color: var(--wax-violet); }
+:root[data-skin="intoplace"] .note-editor .bn-block-outer:nth-child(7n + 6) > .bn-block > .bn-block-content[data-content-type="bulletListItem"]::before { color: var(--wax-plum); }
+:root[data-skin="intoplace"] .note-editor .bn-block-outer:nth-child(7n + 7) > .bn-block > .bn-block-content[data-content-type="bulletListItem"]::before { color: var(--wax-red); }
+
+:root[data-skin="intoplace"] .note-editor .bn-block-content[data-content-type="numberedListItem"]::before {
+  font-stretch: condensed;
+  font-weight: 500;
+}

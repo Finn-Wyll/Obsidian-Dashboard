@@ -105,7 +105,12 @@
   }
 }
 
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
 :root[data-theme="dark"] {
+  color-scheme: dark;
   --bg: #1b1b1b;
   --bg-sidebar: rgba(32, 32, 32, 0.66);
   --bg-sidebar-solid: #202020;

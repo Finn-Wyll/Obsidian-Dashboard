@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef } from "react";
 import type { Block } from "../../lib/markdown/model";
 import { serializeBody } from "../../lib/markdown/note";
 import { linkTarget, useVault } from "../../lib/vault/store";
-import { useSkin } from "../../lib/skins/registry";
+import { useEffectiveScheme } from "../../lib/skins/registry";
 import { LinkMenu, SlashMenu, type LinkItem } from "./Menus";
 import { filterSlashItems, getSlashItems } from "./slashItems";
 import { linkMode } from "./linkMode";
@@ -72,7 +72,7 @@ export function NoteEditor({
     [],
   ) as unknown as Editor;
   if (editorRef) editorRef.current = editor;
-  const scheme = useSkin((s) => s.scheme);
+  const scheme = useEffectiveScheme();
   const changeRef = useRef(onChange);
   changeRef.current = onChange;
 
@@ -177,7 +177,7 @@ export function NoteEditor({
     <div onKeyDownCapture={onKeyDownCapture}>
     <BlockNoteView
       editor={editor as never}
-      theme={scheme === "system" ? undefined : scheme}
+      theme={scheme}
       slashMenu={false}
       formattingToolbar={false}
       sideMenu={false}

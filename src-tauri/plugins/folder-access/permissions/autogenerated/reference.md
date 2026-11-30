@@ -7,6 +7,7 @@ Lets the app pick a vault folder and reopen folders picked earlier.
 - `allow-pick`
 - `allow-restore`
 - `allow-forget`
+- `allow-remember`
 
 ## Permission Table
 
@@ -65,6 +66,32 @@ Enables the pick command without any pre-configured scope.
 <td>
 
 Denies the pick command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`folder-access:allow-remember`
+
+</td>
+<td>
+
+Enables the remember command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`folder-access:deny-remember`
+
+</td>
+<td>
+
+Denies the remember command without any pre-configured scope.
 
 </td>
 </tr>

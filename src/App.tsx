@@ -1,7 +1,7 @@
 import { ArrowSquareOut, CaretLeft, CaretRight, SidebarSimple, SquareHalf } from "@phosphor-icons/react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { isTauri } from "./lib/backend";
-import { activeSkin, prefersReducedMotion, useSkin, allSkins, play } from "./lib/skins/registry";
+import { activeSkin, prefersReducedMotion, useSkin, allSkins, play, useEffectiveScheme } from "./lib/skins/registry";
 import { loadCustomSkins } from "./lib/skins/custom";
 import { rememberedVault, useVault } from "./lib/vault/store";
 import { CommandPalette } from "./components/CommandPalette";
@@ -19,8 +19,8 @@ import { wantsMobileUI } from "./lib/platform";
 /** Applies the active skin: data attributes, custom CSS and ambient motion. */
 function SkinController() {
   const skinId = useSkin((s) => s.skinId);
-  const scheme = useSkin((s) => s.scheme);
   const custom = useSkin((s) => s.custom);
+  const scheme = useEffectiveScheme();
   useEffect(() => {
     void loadCustomSkins();
   }, []);
@@ -28,9 +28,13 @@ function SkinController() {
     const skin = activeSkin();
     const root = document.documentElement;
     root.dataset.skin = skin.id;
-    const forced = skin.colorScheme ?? (scheme === "system" ? null : scheme);
-    if (forced) root.dataset.theme = forced;
-    else delete root.dataset.theme;
+    // Always explicit, so CSS, native controls, the editor and the window agree.
+    root.dataset.theme = scheme;
+    if (isTauri) {
+      void import("@tauri-apps/api/window")
+        .then(({ getCurrentWindow }) => getCurrentWindow().setTheme(skin.colorScheme ?? (useSkin.getState().scheme === "system" ? null : scheme)))
+        .catch(() => {});
+    }
     let style = document.getElementById("custom-skin") as HTMLStyleElement | null;
     if (skin.css) {
       if (!style) {
@@ -40,9 +44,13 @@ function SkinController() {
       }
       style.textContent = skin.css;
     } else style?.remove();
+  }, [skinId, scheme, custom]);
+  // Ambient effects restart only when the skin itself changes.
+  useEffect(() => {
+    const skin = activeSkin();
     const stop = !prefersReducedMotion() && skin.motion.ambient ? skin.motion.ambient(document.body) : null;
     return () => stop?.();
-  }, [skinId, scheme, custom]);
+  }, [skinId, custom]);
   return null;
 }
 

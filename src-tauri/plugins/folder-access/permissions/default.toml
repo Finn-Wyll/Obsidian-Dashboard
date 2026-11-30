@@ -2,4 +2,4 @@
 
 [default]
 description = "Lets the app pick a vault folder and reopen folders picked earlier."
-permissions = ["allow-pick", "allow-restore", "allow-forget"]
+permissions = ["allow-pick", "allow-restore", "allow-forget", "allow-remember"]

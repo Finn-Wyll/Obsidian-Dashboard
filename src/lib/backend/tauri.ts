@@ -35,7 +35,23 @@ export const tauriBackend: Backend = {
     return Array.isArray(r) ? r : [r];
   },
   openVault: (path) => invoke<VaultInfo>("open_vault", { path }),
-  createVault: (parent, name) => invoke<VaultInfo>("create_vault", { parent, name }),
+  async createVault(parent, name) {
+    if (!isTouchDevice) return invoke<VaultInfo>("create_vault", { parent, name });
+    // iPhone/iPad: Obsidian only sees vaults in its own folders, so create it
+    // where the user chooses (e.g. iCloud Drive > Obsidian).
+    let where = parent;
+    let picked: Folder | null = null;
+    if (!where) {
+      picked = await invoke<Folder | null>("plugin:folder-access|pick");
+      if (!picked) throw new Error("Choose where to create the vault, for example iCloud Drive, Obsidian.");
+      where = picked.path;
+    }
+    const v = await invoke<VaultInfo>("create_vault", { parent: where, name });
+    await invoke("plugin:folder-access|remember", { path: v.path });
+    // The location itself isn't a vault; only keep access to the new one.
+    if (picked) await invoke("plugin:folder-access|forget", { path: picked.path }).catch(() => {});
+    return v;
+  },
   listFiles: (root) => invoke<FileEntry[]>("list_files", { root }),
   readNotes: (root) => invoke<NoteContent[]>("read_notes", { root }),
   readText: (root, path) => invoke<string>("read_text", { root, path }),

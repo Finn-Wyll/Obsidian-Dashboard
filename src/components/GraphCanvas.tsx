@@ -112,6 +112,18 @@ export function GraphCanvas({ settings, focus, compact }: Props) {
       tag: cssVar(canvas, "--c-success", "#2e9e5b"),
       bg: cssVar(canvas, "--bg", "#fff"),
       font: cssVar(canvas, "--font-ui", "system-ui"),
+      /** Optional skin palette: colour notes by their top-level folder. */
+      folders: cssVar(canvas, "--graph-folder-colors", "")
+        .split(",")
+        .map((c) => c.trim())
+        .filter(Boolean),
+    };
+    const folderColor = (id: string) => {
+      if (!colors.folders.length) return null;
+      const top = id.includes("/") ? id.slice(0, id.indexOf("/")) : "";
+      let h = 0;
+      for (const ch of top) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+      return colors.folders[h % colors.folders.length];
     };
 
     function radius(n: GNode) {
@@ -174,7 +186,12 @@ export function GraphCanvas({ settings, focus, compact }: Props) {
         ctx.fillStyle =
           isHover || isCurrent
             ? colors.active
-            : n.color ?? (n.kind === "tag" ? colors.tag : n.kind === "unresolved" ? colors.edge : colors.node);
+            : n.color ??
+              (n.kind === "tag"
+                ? colors.tag
+                : n.kind === "unresolved"
+                  ? colors.edge
+                  : (n.kind === "note" && folderColor(n.id)) || colors.node);
         const r = radius(n) * (isHover ? 1.25 : 1);
         ctx.beginPath();
         if (n.kind === "attachment") ctx.rect(n.x! - r, n.y! - r, r * 2, r * 2);

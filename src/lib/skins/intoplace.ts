@@ -13,7 +13,8 @@ const list = (t: HTMLElement | HTMLElement[]) => (Array.isArray(t) ? t : [t]);
 const one = (t: HTMLElement | HTMLElement[]) => (Array.isArray(t) ? t[0] : t);
 /** A piece landing: firm, with a small settle. */
 const land = () => spring({ bounce: 0.22, duration: 520 });
-export const WAX = ["#d63a2a", "#f2832a", "#f2c21b", "#3d9e4a", "#2f6fd0", "#7d4bc9"];
+/** Melted-wax palette: warm and glossy rather than primary. Kept in sync with intoplace.css. */
+export const WAX = ["#e5482f", "#f39a2b", "#f6cf3a", "#5fb86a", "#3a8fd8", "#8a63d8", "#d4549f"];
 
 /** Drop pieces from above, each with its own tilt, then clear the inline transforms. */
 function fall(items: HTMLElement[], spread = 60) {
@@ -38,9 +39,9 @@ function fall(items: HTMLElement[], spread = 60) {
 export const intoPlaceSkin: Skin = {
   id: "intoplace",
   name: "Into Place",
-  description: "Melted-wax rainbows on black. Pages assemble like jigsaw pieces.",
+  description: "Wax colours bleeding into the dark. Pages assemble like jigsaw pieces.",
   colorScheme: "dark",
-  swatch: ["#141110", "#0e0c0b", "#f2832a"],
+  swatch: ["#1a1411", "#0f0b0a", "#f39a2b"],
   motion: {
     menuIn(target, { reduced }) {
       const el = one(target);

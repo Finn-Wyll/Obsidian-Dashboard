@@ -19,6 +19,14 @@ export const levelUpSkin: Skin = {
   colorScheme: "light",
   swatch: ["#ffffff", "#fdfcf7", "#ff2e88"],
   motion: {
+    deckFocus(el, { reduced }) {
+      if (reduced) return;
+      // Save slot selected: a hard pop and a few stars.
+      const card = el as HTMLElement;
+      animate(card, { scale: [0.92, 1.04, 1], rotate: [-2, 1, 0], duration: 320, ease: "steps(5)" });
+      const r = card.getBoundingClientRect();
+      burst(r.left + r.width - 24, r.top + 18, { className: "fx-lu-star", count: 6, spread: 46, gravity: 20, colors: ["#ff2e88", "#ffd400", "#2ec4ff"] });
+    },
     menuIn(el, { reduced }) {
       if (reduced) return fade(el);
       return done(animate(el, { opacity: [0, 1], scale: [0.6, 1], rotate: [-4, -0.6], ease: pop() }));

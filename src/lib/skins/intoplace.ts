@@ -43,6 +43,11 @@ export const intoPlaceSkin: Skin = {
   colorScheme: "dark",
   swatch: ["#1a1411", "#0f0b0a", "#f39a2b"],
   motion: {
+    deckFocus(el, { reduced }) {
+      if (reduced) return;
+      // The piece drops into place: a slight over-rotation, then it seats.
+      animate(el as HTMLElement, { rotate: [-5, 1.5, 0], translateY: [-8, 0], ease: spring({ stiffness: 260, damping: 14 }) });
+    },
     menuIn(target, { reduced }) {
       const el = one(target);
       if (reduced) return fade(el);

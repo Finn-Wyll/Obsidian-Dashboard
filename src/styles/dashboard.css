@@ -1,0 +1,1051 @@
+/*
+ * Vault dashboard: the start page. A deck of vault cards; the centred one is
+ * highlighted by size, depth and colour. Cards read a continuous --focus
+ * (0 at the sides, 1 in the centre) so the highlight follows the drag exactly.
+ *
+ * Skins shape the deck with these properties on .deck:
+ *   --deck-w / --deck-h  card size
+ *   --deck-spacing       distance between cards, as a fraction of the card width
+ *   --deck-tilt          rotateY per card away from the centre (deg)
+ *   --deck-twist         rotateZ per card away from the centre (deg)
+ *   --deck-depth         how far back each step sits (px)
+ *   --deck-step          how much smaller each step is
+ *   --deck-fade          how quickly cards fade with distance
+ */
+
+.dashboard {
+  position: relative;
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  overflow: hidden;
+  background:
+    radial-gradient(60% 50% at 50% 58%, color-mix(in srgb, var(--accent) 9%, transparent), transparent 70%),
+    var(--bg);
+  color: var(--text);
+}
+
+.dash-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 52px;
+  padding: 0 14px 0 18px;
+}
+
+.dash-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+.dash-brand img {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+}
+
+.dash-head {
+  width: min(1040px, 100% - 64px);
+  margin: 18px auto 0;
+}
+
+.dash-head h1 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(30px, 4vw, 44px);
+  line-height: 1.05;
+  letter-spacing: -0.025em;
+  font-weight: 750;
+}
+
+.dash-head p {
+  margin: 8px 0 0;
+  color: var(--text-2);
+  font-size: 15px;
+}
+
+.dash-foot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 6px 0 26px;
+  color: var(--text-3);
+  font-size: 12.5px;
+}
+
+.dash-foot kbd,
+.deck-cta kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 5px;
+  font: 600 11px/1 var(--font-ui);
+  background: var(--bg-hover);
+  color: var(--text-2);
+}
+
+.dash-error {
+  position: absolute;
+  left: 50%;
+  bottom: 64px;
+  transform: translateX(-50%);
+  margin: 0;
+  color: var(--danger);
+  font-size: 13px;
+}
+
+/* ------------------------------------------------------------------ deck */
+
+.deck {
+  --deck-w: 320px;
+  --deck-h: 420px;
+  --deck-spacing: 0.8;
+  --deck-tilt: 9;
+  --deck-twist: 0;
+  --deck-depth: 150;
+  --deck-step: 0.09;
+  --deck-fade: 0.34;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 0;
+}
+
+.deck-track {
+  position: relative;
+  height: calc(var(--deck-h) + 64px);
+  perspective: 1500px;
+  touch-action: pan-y;
+  cursor: grab;
+  outline: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.deck-track:active {
+  cursor: grabbing;
+}
+
+.deck-slot {
+  --focus: 0;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--deck-w);
+  height: var(--deck-h);
+  margin: calc(var(--deck-h) / -2) 0 0 calc(var(--deck-w) / -2);
+  transform-style: preserve-3d;
+  will-change: transform, opacity;
+}
+
+/* Hover: the card lifts and tilts toward the pointer, like a card under a light. */
+.deck-tilt {
+  --hx: 0;
+  --hy: 0;
+  --lift: 0;
+  height: 100%;
+  transform: translateY(calc(var(--lift) * -1px)) rotateX(calc(var(--hy) * -5deg)) rotateY(calc(var(--hx) * 6deg));
+  transition: transform 420ms cubic-bezier(0.2, 0.9, 0.25, 1);
+  transform-style: preserve-3d;
+}
+
+.deck-slot:hover .deck-tilt {
+  --lift: 8;
+  transition-duration: 220ms;
+}
+
+.deck-card {
+  position: relative;
+  height: 100%;
+  border-radius: 22px;
+  background: var(--bg-elevated);
+  color: var(--text);
+  box-shadow:
+    0 0 0 1px var(--border),
+    0 0 0 calc(var(--focus) * 2.5px) var(--accent),
+    0 calc(8px + var(--focus) * 22px) calc(24px + var(--focus) * 46px) color-mix(in srgb, var(--accent) calc(6% + var(--focus) * 16%), rgba(0, 0, 0, 0.14));
+}
+
+.deck-door,
+.deck-hanger,
+.deck-shine,
+.deck-slotno,
+.deck-code {
+  display: none;
+}
+
+.deck-face,
+.deck-new {
+  position: relative;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 22px 22px 20px;
+}
+
+.deck-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.deck-mono {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  border-radius: 15px;
+  font: 700 26px/1 var(--font-display);
+  background: color-mix(in srgb, var(--accent) calc(var(--focus) * 100%), var(--bg-active));
+  color: color-mix(in srgb, #fff calc(var(--focus) * 100%), var(--text-2));
+}
+
+.deck-badge {
+  padding: 4px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.deck-name {
+  font-family: var(--font-display);
+  font-size: 26px;
+  line-height: 1.1;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.deck-path {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--text-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  direction: rtl;
+  text-align: left;
+}
+
+.deck-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 12px 0;
+  border-block: 1px solid var(--border);
+}
+
+.deck-stats dt {
+  font-size: 11px;
+  color: var(--text-3);
+}
+
+.deck-stats dd {
+  margin: 2px 0 0;
+  font-size: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.deck-recent {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+.deck-recent li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.deck-recent li::before {
+  content: "";
+  flex: none;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--text-3);
+}
+
+.deck-hint {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text-2);
+}
+
+.deck-error {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--danger);
+}
+
+/* The call to action only exists on the centred card. */
+.deck-cta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: auto;
+  height: 42px;
+  padding: 0 8px 0 16px;
+  border-radius: 12px;
+  font-weight: 600;
+  font-size: 14px;
+  background: var(--accent);
+  color: var(--accent-text, #fff);
+  opacity: var(--focus);
+  transform: translateY(calc((1 - var(--focus)) * 10px));
+}
+
+.deck-cta kbd {
+  background: rgba(255, 255, 255, 0.2);
+  color: inherit;
+}
+
+/* The + card */
+.deck-card[data-kind="new"] {
+  background: color-mix(in srgb, var(--bg-elevated) 70%, transparent);
+  box-shadow:
+    inset 0 0 0 1.5px color-mix(in srgb, var(--accent) calc(var(--focus) * 100%), var(--border-strong)),
+    0 calc(var(--focus) * 18px) calc(var(--focus) * 44px) rgba(0, 0, 0, 0.1);
+}
+
+.deck-new {
+  justify-content: center;
+}
+
+.deck-new-face,
+.deck-form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.deck-plus {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  margin-bottom: 6px;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.deck-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.deck-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 10px;
+  font-size: 13.5px;
+  font-weight: 600;
+  background: var(--bg-hover);
+  color: var(--text);
+  transition: transform 100ms ease-out;
+}
+
+.deck-action.primary {
+  background: var(--accent);
+  color: var(--accent-text, #fff);
+}
+
+.deck-action:active {
+  transform: scale(0.96);
+}
+
+.deck-action:disabled {
+  opacity: 0.45;
+}
+
+.deck-field {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.deck-field input {
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 15px;
+}
+
+.deck-field input:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+/* Pager: the active dot stretches into a pill. */
+.deck-pager {
+  display: flex;
+  justify-content: center;
+  gap: 7px;
+  margin-top: 6px;
+}
+
+.deck-dot {
+  width: 7px;
+  height: 7px;
+  padding: 0;
+  border-radius: 999px;
+  background: var(--text-3);
+  opacity: 0.4;
+  transition: width 380ms cubic-bezier(0.3, 1.35, 0.5, 1), opacity 200ms ease-out, background-color 200ms ease-out;
+}
+
+.deck-dot[aria-selected="true"] {
+  width: 24px;
+  opacity: 1;
+  background: var(--accent);
+}
+
+.deck-dot[data-new="true"] {
+  border-radius: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .deck-tilt,
+  .deck-dot {
+    transition: none;
+  }
+  .deck-slot:hover .deck-tilt {
+    --lift: 0;
+  }
+}
+
+/* Phone */
+:root.mobile .deck {
+  --deck-w: min(76vw, 300px);
+  --deck-h: 392px;
+}
+
+:root.mobile .deck-track {
+  height: calc(var(--deck-h) + 40px);
+}
+
+/* ================================================================== Redline: HUD dossiers */
+
+:root[data-skin="redline"] .deck {
+  --deck-spacing: 0.9;
+  --deck-tilt: 0;
+  --deck-depth: 240;
+  --deck-step: 0.07;
+  --deck-fade: 0.5;
+}
+
+:root[data-skin="redline"] .dash-head h1 {
+  font-family: var(--font-hud);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  text-shadow: -1px 0 rgba(255, 42, 61, 0.6), 1px 0 rgba(45, 226, 230, 0.35);
+}
+
+:root[data-skin="redline"] .deck-card {
+  border-radius: 0;
+  background:
+    linear-gradient(var(--accent), var(--accent)) left top / calc(30px + var(--focus) * 60px) 3px no-repeat,
+    linear-gradient(180deg, #170709, #0d0507);
+  clip-path: polygon(0 0, calc(100% - 22px) 0, 100% 22px, 100% 100%, 22px 100%, 0 calc(100% - 22px));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) calc(25% + var(--focus) * 60%), transparent);
+  filter: drop-shadow(0 0 calc(var(--focus) * 22px) rgba(255, 42, 61, 0.45));
+  font-family: var(--font-hud);
+}
+
+:root[data-skin="redline"] .deck-shine {
+  display: block;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(0deg, rgba(255, 42, 61, 0.05) 0 1px, transparent 1px 3px);
+  opacity: calc(0.4 + var(--focus) * 0.6);
+}
+
+:root[data-skin="redline"] .deck-code {
+  display: block;
+  font-size: 10.5px;
+  letter-spacing: 0.2em;
+  color: var(--accent);
+}
+
+:root[data-skin="redline"] .deck-mono {
+  order: 3;
+  width: 40px;
+  height: 40px;
+  border-radius: 0;
+  font-family: var(--font-hud);
+  font-size: 18px;
+  background: transparent;
+  color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+:root[data-skin="redline"] .deck-badge {
+  border-radius: 0;
+  font-family: var(--font-hud);
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  font-size: 9.5px;
+}
+
+:root[data-skin="redline"] .deck-name {
+  font-family: var(--font-hud);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  font-size: 24px;
+  font-weight: 800;
+  color: #ffe9ec;
+  text-shadow: -1px 0 rgba(255, 42, 61, calc(var(--focus) * 0.8)), 1px 0 rgba(45, 226, 230, calc(var(--focus) * 0.45));
+}
+
+:root[data-skin="redline"] .deck-stats {
+  border-color: rgba(255, 42, 61, 0.2);
+}
+
+:root[data-skin="redline"] .deck-stats dt {
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  font-size: 9.5px;
+  color: var(--accent);
+}
+
+:root[data-skin="redline"] .deck-recent li::before {
+  width: 8px;
+  height: 1px;
+  border-radius: 0;
+  background: var(--accent);
+}
+
+:root[data-skin="redline"] .deck-cta {
+  border-radius: 0;
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+  font-size: 12px;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 10px 100%, 0 calc(100% - 10px));
+}
+
+:root[data-skin="redline"] .deck-card[data-kind="new"] {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px rgba(255, 42, 61, calc(0.3 + var(--focus) * 0.5));
+}
+
+:root[data-skin="redline"] .deck-plus,
+:root[data-skin="redline"] .deck-action,
+:root[data-skin="redline"] .deck-field input,
+:root[data-skin="redline"] .deck-dot {
+  border-radius: 0;
+}
+
+:root[data-skin="redline"] .deck-action {
+  font-family: var(--font-hud);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 11.5px;
+}
+
+/* ================================================================== Level Up: save slots */
+
+:root[data-skin="levelup"] .deck {
+  --deck-spacing: 1.1;
+  --deck-tilt: 0;
+  --deck-twist: 1.6;
+  --deck-depth: 40;
+  --deck-step: 0.07;
+  --deck-fade: 0.3;
+}
+
+:root[data-skin="levelup"] .dash-head h1 {
+  text-transform: uppercase;
+  font-weight: 900;
+  text-shadow: 3px 3px 0 #ffd400;
+}
+
+:root[data-skin="levelup"] .deck-card {
+  border-radius: 4px;
+  background: color-mix(in srgb, #ffd400 calc(var(--focus) * 100%), #ffffff);
+  color: var(--ink);
+  box-shadow:
+    0 0 0 3px var(--ink),
+    calc(4px + var(--focus) * 5px) calc(4px + var(--focus) * 5px) 0 3px var(--ink);
+}
+
+:root[data-skin="levelup"] .deck-face {
+  padding-top: 0;
+}
+
+:root[data-skin="levelup"] .deck-top {
+  margin: 0 -22px;
+  padding: 10px 14px 10px 22px;
+  background: var(--ink);
+  color: #ffd400;
+}
+
+:root[data-skin="levelup"] .deck-slotno {
+  display: block;
+  font-weight: 900;
+  font-size: 15px;
+  letter-spacing: 0.08em;
+}
+
+:root[data-skin="levelup"] .deck-mono {
+  width: 34px;
+  height: 34px;
+  border-radius: 3px;
+  font-size: 18px;
+  font-weight: 900;
+  background: #ff2e88;
+  color: #fff;
+  box-shadow: 2px 2px 0 #ffd400;
+}
+
+:root[data-skin="levelup"] .deck-badge {
+  order: -1;
+  margin-left: auto;
+  margin-right: 10px;
+  border-radius: 3px;
+  background: #2ec4ff;
+  color: var(--ink);
+  text-transform: uppercase;
+  font-weight: 900;
+  font-size: 10px;
+}
+
+:root[data-skin="levelup"] .deck-name {
+  text-transform: uppercase;
+  font-weight: 900;
+  font-size: 27px;
+  letter-spacing: -0.01em;
+}
+
+:root[data-skin="levelup"] .deck-path {
+  color: rgba(18, 18, 18, 0.55);
+}
+
+:root[data-skin="levelup"] .deck-stats {
+  border: 2.5px solid var(--ink);
+  border-radius: 3px;
+  padding: 8px 10px;
+  background: #fff;
+}
+
+:root[data-skin="levelup"] .deck-stats dt {
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #ff2e88;
+}
+
+:root[data-skin="levelup"] .deck-stats dd {
+  font-weight: 900;
+}
+
+:root[data-skin="levelup"] .deck-recent {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+:root[data-skin="levelup"] .deck-recent li::before {
+  content: "▸";
+  width: auto;
+  height: auto;
+  background: none;
+  color: #ff2e88;
+}
+
+:root[data-skin="levelup"] .deck-cta {
+  border-radius: 3px;
+  background: var(--ink);
+  color: #ffd400;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+}
+
+:root[data-skin="levelup"] .deck-cta span {
+  font-size: 0;
+}
+
+:root[data-skin="levelup"] .deck-cta span::before {
+  content: "▶ CONTINUE";
+  font-size: 14px;
+}
+
+:root[data-skin="levelup"] .deck-card[data-kind="new"] {
+  background: repeating-linear-gradient(45deg, #fff 0 10px, #fff7c2 10px 20px);
+  box-shadow: 0 0 0 3px var(--ink), 4px 4px 0 3px var(--ink);
+}
+
+:root[data-skin="levelup"] .deck-plus {
+  border-radius: 4px;
+  background: #ffd400;
+  color: var(--ink);
+  box-shadow: 0 0 0 3px var(--ink);
+}
+
+:root[data-skin="levelup"] .deck-action {
+  border-radius: 3px;
+  box-shadow: 0 0 0 2.5px var(--ink), 3px 3px 0 2.5px var(--ink);
+  background: #fff;
+  color: var(--ink);
+  text-transform: uppercase;
+  font-weight: 900;
+}
+
+:root[data-skin="levelup"] .deck-action.primary {
+  background: #ff2e88;
+  color: #fff;
+}
+
+:root[data-skin="levelup"] .deck-dot {
+  border-radius: 2px;
+  background: var(--ink);
+}
+
+:root[data-skin="levelup"] .deck-dot[aria-selected="true"] {
+  background: #ff2e88;
+}
+
+/* ================================================================== Glam: a row of wardrobes */
+
+:root[data-skin="glam"] .deck {
+  --deck-h: 430px;
+  --deck-spacing: 1.32;
+  --deck-tilt: 20;
+  --deck-depth: 170;
+  --deck-step: 0.1;
+  --deck-fade: 0.42;
+}
+
+:root.mobile[data-skin="glam"] .deck {
+  --deck-w: min(62vw, 250px);
+  --deck-spacing: 1.45;
+}
+
+:root[data-skin="glam"] .deck-card {
+  border-radius: 150px 150px 20px 20px / 110px 110px 20px 20px;
+  background:
+    linear-gradient(transparent 62px, rgba(230, 0, 126, 0.0) 62px),
+    radial-gradient(120% 70% at 50% 0%, #fff 0 30%, transparent 60%),
+    linear-gradient(180deg, #ffe6f3, #ffc4e2);
+  color: #5a0a36;
+  box-shadow:
+    inset 0 0 0 3px #fff,
+    inset 0 0 0 6px color-mix(in srgb, #e6007e calc(30% + var(--focus) * 70%), #ffb3da),
+    0 calc(12px + var(--focus) * 18px) calc(30px + var(--focus) * 40px) rgba(230, 0, 126, calc(0.15 + var(--focus) * 0.25));
+}
+
+/* The hanging rail and the hanger on it */
+:root[data-skin="glam"] .deck-card::before {
+  content: "";
+  position: absolute;
+  left: 22%;
+  right: 22%;
+  top: 70px;
+  height: 4px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, #f2c94c, #fff1b8, #d8a92a);
+}
+
+:root[data-skin="glam"] .deck-hanger {
+  display: block;
+  position: absolute;
+  top: 38px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: #e6007e;
+}
+
+/* Doors hinge at the outer edges and swing open as the wardrobe takes the centre. */
+:root[data-skin="glam"] .deck-door {
+  display: block;
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 26%;
+  background:
+    radial-gradient(circle at 18% 50%, #fff7d6 0 4px, #e0b23c 5px, transparent 6px),
+    linear-gradient(180deg, #ff8fc8, #ff5fb0);
+  box-shadow: inset 0 0 0 3px #fff, inset 0 0 0 6px rgba(255, 255, 255, 0.35);
+  transition: transform 500ms cubic-bezier(0.3, 1.3, 0.5, 1);
+}
+
+:root[data-skin="glam"] .deck-door.left {
+  right: 100%;
+  border-radius: 90px 0 0 20px / 80px 0 0 20px;
+  transform-origin: right center;
+  transform: rotateY(calc(-20deg - var(--focus) * 45deg));
+  background:
+    radial-gradient(circle at 82% 50%, #fff7d6 0 4px, #e0b23c 5px, transparent 6px),
+    linear-gradient(180deg, #ff8fc8, #ff5fb0);
+}
+
+:root[data-skin="glam"] .deck-door.right {
+  left: 100%;
+  border-radius: 0 90px 20px 0 / 0 80px 20px 0;
+  transform-origin: left center;
+  transform: rotateY(calc(20deg + var(--focus) * 45deg));
+}
+
+:root[data-skin="glam"] .deck-face {
+  padding-top: 92px;
+  gap: 12px;
+  text-align: center;
+}
+
+:root[data-skin="glam"] .deck-top {
+  position: absolute;
+  top: 82px;
+  left: 0;
+  right: 0;
+  justify-content: center;
+}
+
+:root[data-skin="glam"] .deck-mono {
+  display: none;
+}
+
+:root[data-skin="glam"] .deck-badge {
+  background: #e6007e;
+  color: #fff;
+  font-size: 10.5px;
+  transform: translateY(-4px);
+}
+
+:root[data-skin="glam"] .deck-title {
+  margin-top: 18px;
+}
+
+:root[data-skin="glam"] .deck-name {
+  font-size: 27px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  background: linear-gradient(180deg, #ff2f9a, #b0005f);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+:root[data-skin="glam"] .deck-path {
+  color: rgba(90, 10, 54, 0.5);
+  direction: ltr;
+  text-align: center;
+}
+
+:root[data-skin="glam"] .deck-stats {
+  border-color: rgba(230, 0, 126, 0.18);
+}
+
+:root[data-skin="glam"] .deck-stats dt {
+  color: #c2177b;
+}
+
+:root[data-skin="glam"] .deck-recent {
+  justify-items: center;
+  color: #7a1450;
+}
+
+:root[data-skin="glam"] .deck-recent li::before {
+  content: "♥";
+  width: auto;
+  height: auto;
+  background: none;
+  color: #ff4fb0;
+  font-size: 10px;
+}
+
+:root[data-skin="glam"] .deck-cta {
+  border-radius: 999px;
+  justify-content: center;
+  gap: 10px;
+  background: linear-gradient(180deg, #ff4fb0, #e6007e);
+  box-shadow: 0 6px 18px rgba(230, 0, 126, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+
+:root[data-skin="glam"] .deck-card[data-kind="new"] {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.7), rgba(255, 214, 236, 0.7));
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, #e6007e calc(30% + var(--focus) * 70%), #ffd1ea);
+}
+
+:root[data-skin="glam"] .deck-card[data-kind="new"]::before,
+:root[data-skin="glam"] .deck-card[data-kind="new"] .deck-hanger {
+  display: none;
+}
+
+:root[data-skin="glam"] .deck-new-face,
+:root[data-skin="glam"] .deck-form {
+  align-items: center;
+  text-align: center;
+}
+
+:root[data-skin="glam"] .deck-action {
+  border-radius: 999px;
+}
+
+/* ================================================================== Into Place: jigsaw pieces */
+
+:root[data-skin="intoplace"] .deck {
+  --deck-spacing: 1.06;
+  --deck-tilt: 0;
+  --deck-twist: 7;
+  --deck-depth: 70;
+  --deck-step: 0.11;
+  --deck-fade: 0.34;
+}
+
+:root[data-skin="intoplace"] .deck-slot:nth-child(7n + 1) { --piece: var(--wax-red); }
+:root[data-skin="intoplace"] .deck-slot:nth-child(7n + 2) { --piece: var(--wax-orange); }
+:root[data-skin="intoplace"] .deck-slot:nth-child(7n + 3) { --piece: var(--wax-yolk); }
+:root[data-skin="intoplace"] .deck-slot:nth-child(7n + 4) { --piece: var(--wax-moss); }
+:root[data-skin="intoplace"] .deck-slot:nth-child(7n + 5) { --piece: var(--wax-blue); }
+:root[data-skin="intoplace"] .deck-slot:nth-child(7n + 6) { --piece: var(--wax-violet); }
+:root[data-skin="intoplace"] .deck-slot:nth-child(7n + 7) { --piece: var(--wax-plum); }
+
+:root[data-skin="intoplace"] .deck-card {
+  border-radius: 14px;
+  background: none;
+  color: #1a120f;
+  box-shadow: none;
+  filter: drop-shadow(0 calc(6px + var(--focus) * 16px) calc(10px + var(--focus) * 22px) rgba(0, 0, 0, 0.45))
+    saturate(calc(0.55 + var(--focus) * 0.45)) brightness(calc(0.75 + var(--focus) * 0.25));
+}
+
+/* The piece: blanks are real holes (masked), tabs are discs outside the edge,
+   so the drop shadow follows the actual jigsaw outline. */
+:root[data-skin="intoplace"] .deck-shine {
+  display: block;
+  position: absolute;
+  inset: 0;
+  border-radius: 14px;
+  background: var(--wax-gloss), var(--piece);
+  -webkit-mask:
+    radial-gradient(circle 29px at -3px 50%, transparent 28px, #000 29px),
+    radial-gradient(circle 29px at 50% calc(100% + 3px), transparent 28px, #000 29px);
+  -webkit-mask-composite: source-in;
+  mask:
+    radial-gradient(circle 29px at -3px 50%, transparent 28px, #000 29px),
+    radial-gradient(circle 29px at 50% calc(100% + 3px), transparent 28px, #000 29px);
+  mask-composite: intersect;
+}
+
+:root[data-skin="intoplace"] .deck-card::before,
+:root[data-skin="intoplace"] .deck-door.right {
+  content: "";
+  display: block;
+  position: absolute;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  background: var(--piece);
+}
+
+/* Tabs: top and right. */
+:root[data-skin="intoplace"] .deck-card::before {
+  top: -26px;
+  left: calc(50% - 29px);
+  background: var(--wax-gloss), var(--piece);
+}
+
+:root[data-skin="intoplace"] .deck-door.right {
+  right: -26px;
+  top: calc(50% - 29px);
+}
+
+:root[data-skin="intoplace"] .deck-face {
+  padding: 26px 34px 34px 38px;
+}
+
+:root[data-skin="intoplace"] .deck-mono {
+  border-radius: 50%;
+  background: rgba(26, 18, 15, 0.88);
+  color: var(--piece);
+  font-weight: 800;
+}
+
+:root[data-skin="intoplace"] .deck-badge {
+  background: rgba(26, 18, 15, 0.85);
+  color: #fff3e6;
+}
+
+:root[data-skin="intoplace"] .deck-name {
+  font-weight: 800;
+  font-stretch: condensed;
+  text-transform: lowercase;
+  font-size: 30px;
+  letter-spacing: -0.03em;
+}
+
+:root[data-skin="intoplace"] .deck-path,
+:root[data-skin="intoplace"] .deck-stats dt {
+  color: rgba(26, 18, 15, 0.6);
+}
+
+:root[data-skin="intoplace"] .deck-stats {
+  border-color: rgba(26, 18, 15, 0.2);
+}
+
+:root[data-skin="intoplace"] .deck-recent {
+  color: rgba(26, 18, 15, 0.85);
+}
+
+:root[data-skin="intoplace"] .deck-recent li::before {
+  background: rgba(26, 18, 15, 0.7);
+}
+
+:root[data-skin="intoplace"] .deck-cta {
+  background: #1a120f;
+  color: #fff3e6;
+  border-radius: 999px;
+}
+
+:root[data-skin="intoplace"] .deck-card[data-kind="new"] {
+  --piece: #2a211d;
+  color: #fff3e6;
+}
+
+:root[data-skin="intoplace"] .deck-card[data-kind="new"] .deck-hint {
+  color: rgba(255, 243, 230, 0.7);
+}
+
+:root.mobile .deck {
+  margin-bottom: 26px;
+}
+
+:root.mobile[data-skin="intoplace"] .deck-face {
+  padding-bottom: 42px;
+  gap: 12px;
+}

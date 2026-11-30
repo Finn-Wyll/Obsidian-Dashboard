@@ -16,7 +16,9 @@ export type MotionHook =
   | "toastIn"
   | "toastOut"
   | "headingIn"
-  | "press";
+  | "press"
+  /** A vault card arriving at the centre of the dashboard deck. */
+  | "deckFocus";
 
 export type MotionFn = (targets: HTMLElement | HTMLElement[], ctx: MotionContext) => Promise<void> | void;
 

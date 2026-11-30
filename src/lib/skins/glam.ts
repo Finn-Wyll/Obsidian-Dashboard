@@ -18,6 +18,15 @@ export const glamSkin: Skin = {
   description: "Hot pink, glossy and bouncy. Sparkles when you make something.",
   swatch: ["#ffe3f1", "#fff5fa", "#e6007e"],
   motion: {
+    deckFocus(el, { reduced }) {
+      if (reduced) return;
+      // The wardrobe doors swing open a touch, with a sparkle at the hanger.
+      const card = el as HTMLElement;
+      const doors = card.querySelectorAll<HTMLElement>(".deck-door");
+      if (doors.length) animate(doors, { scaleX: [1, 0.9, 1], ease: spring({ stiffness: 180, damping: 11 }) });
+      const r = card.getBoundingClientRect();
+      burst(r.left + r.width / 2, r.top + 10, { className: "fx-glam-sparkle", count: 9, spread: 56, gravity: 12, colors: SPARKLE });
+    },
     menuIn(el, { reduced }) {
       if (reduced) return fade(el);
       return done(animate(el, { opacity: [0, 1], scale: [0.82, 1], translateY: [-10, 0], ease: bouncy() }));

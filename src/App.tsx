@@ -1,4 +1,4 @@
-import { currentFolder } from "./lib/prefs";
+import { currentFolder, prefs } from "./lib/prefs";
 import { ArrowSquareOut, CaretLeft, CaretRight, SidebarSimple, SquareHalf } from "@phosphor-icons/react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { isTauri } from "./lib/backend";
@@ -14,7 +14,7 @@ import { NotePage, saveState } from "./components/NotePage";
 import { Settings } from "./components/Settings";
 import { Sidebar } from "./components/Sidebar";
 import { Toasts } from "./components/ui/Toasts";
-import { VaultPicker } from "./components/VaultPicker";
+import { Dashboard } from "./components/dashboard/Dashboard";
 import { MobileApp } from "./mobile/MobileApp";
 import { wantsMobileUI } from "./lib/platform";
 
@@ -161,10 +161,10 @@ export default function App() {
     document.documentElement.classList.toggle("mobile", mobile);
   }, [mobile]);
 
-  // Reopen the last vault, like Obsidian does.
+  // The vault dashboard is the start page; optionally skip straight into the last vault.
   useEffect(() => {
     const last = rememberedVault();
-    if (last && !useVault.getState().vault) {
+    if (last && prefs().reopenLastVault && !useVault.getState().vault) {
       void useVault
         .getState()
         .openVault({ id: last, name: last.split(/[\\/]/).pop() ?? last, path: last })
@@ -228,7 +228,7 @@ export default function App() {
           </main>
         </div>
       ) : (
-        <VaultPicker />
+        <Dashboard />
       )}
       {palette && <CommandPalette />}
       {settings && <Settings />}

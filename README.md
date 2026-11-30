@@ -6,13 +6,17 @@ Built with Tauri 2 (Rust) and React. macOS is the focus; Windows and Linux build
 
 ## What you get
 
+- **Vault dashboard**: the start page shows every vault as a large card in a carousel, with the one you used last in the centre. Drag, flick, scroll or use the arrow keys, and press Return to open. The cards follow your skin: save slots in *Level Up*, wardrobes in *Glam*, dossiers in *Redline* and jigsaw pieces in *Into Place*. New vaults you create are added to Obsidian's vault list. To skip the dashboard, go to Settings, Pages and vaults.
 - **Notion-style editor**
   - Type `/` for a grouped block menu with icons and Markdown hints. Your recently used blocks are pinned at the top, and you close it with Esc.
   - "Press / to insert blocks" placeholders.
   - Hover a block for **+** and **⋮⋮**: drag to move, click for Delete, Duplicate or Turn into.
   - Selecting text shows a toolbar for Bold, Italic, Strikethrough, Code, Highlight and Link.
   - Tab nests blocks. Markdown shortcuts still work if you ever want them.
+  - Reorder lists and blocks by dragging: **⋮⋮** on the Mac, or the grip beside the line you're editing on iPhone.
 - **Obsidian callouts**: grey Notion-style boxes, with the type picked from Obsidian's callout types (click the icon). Toggles are collapsible callouts, so they fold in Obsidian too.
+- **Import and export**: export a page as Markdown, Word (.docx) or plain text from the toolbar, the sidebar menu or ⌘K. Import .md, .txt and .docx files as new pages; pictures in Word files are saved as attachments.
+- **Editor defaults** (Settings): the callout type new callouts start as, whether they have a title or fold, whether toggles start collapsed, where new pages go, spell checking and the links panel.
 - **Properties**: frontmatter shown as Notion-style rows for text, number, checkbox, date, list and tags. Comments and key order in your YAML are kept.
 - **Links**: `[[` or `@` opens a page picker with "New page". Links are underlined page names, and unresolved links are dimmed and create the page on click.
 - **Graph**: a full graph view, plus a local graph with depth 1 to 3 next to every page. It reads your vault's `.obsidian/graph.json` for colour groups and forces. You can drag nodes, scroll to pan, pinch or ⌘-scroll to zoom, and double-click to re-frame.

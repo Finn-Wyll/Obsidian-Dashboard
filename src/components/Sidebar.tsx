@@ -417,7 +417,7 @@ export function Sidebar({ onHide }: { onHide: () => void }) {
             </div>
             <button className="menu-item" onClick={() => (setVaultMenu(null), useVault.getState().closeVault())}>
               <span className="icon"><Folder size={17} /></span>
-              <span className="title">Switch vault…</span>
+              <span className="title">All vaults</span>
             </button>
             <button className="menu-item" onClick={() => (setVaultMenu(null), void useVault.getState().openInObsidian())}>
               <span className="icon"><ArrowSquareOut size={17} /></span>

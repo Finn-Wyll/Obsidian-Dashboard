@@ -124,6 +124,36 @@ export function rememberedVault(): string | null {
   }
 }
 
+const VAULT_STATS_KEY = "inkwell.vaultStats";
+export type VaultStats = { opened: number; pages: number; folders: number; recent: string[] };
+
+/** What we remember about each vault, for the dashboard cards. */
+export function vaultStats(): Record<string, VaultStats> {
+  try {
+    return JSON.parse(localStorage.getItem(VAULT_STATS_KEY) ?? "{}");
+  } catch {
+    return {};
+  }
+}
+
+function recordStats(path: string, files: FileEntry[], notes: Record<string, Note>) {
+  try {
+    const all = vaultStats();
+    all[path] = {
+      opened: Date.now(),
+      pages: files.filter((f) => f.kind === "file" && /\.md$/i.test(f.path)).length,
+      folders: files.filter((f) => f.kind === "folder").length,
+      recent: Object.values(notes)
+        .sort((a, b) => b.mtime - a.mtime)
+        .slice(0, 3)
+        .map((n) => n.path.split("/").pop()!.replace(/\.md$/i, "")),
+    };
+    localStorage.setItem(VAULT_STATS_KEY, JSON.stringify(all));
+  } catch {
+    /* private mode */
+  }
+}
+
 export const useVault = create<State & Actions>((set, get) => ({
   vault: null,
   loading: false,
@@ -159,6 +189,7 @@ export const useVault = create<State & Actions>((set, get) => ({
     } catch {
       /* private mode */
     }
+    recordStats(vault.path, files, notes);
     const first: View = { kind: "home" };
     set({
       vault: { ...vault, name: v.name || vault.name },
@@ -178,11 +209,9 @@ export const useVault = create<State & Actions>((set, get) => ({
   closeVault() {
     unwatch?.();
     unwatch = null;
-    try {
-      localStorage.removeItem(LAST_VAULT_KEY);
-    } catch {
-      /* ignore */
-    }
+    const v = get().vault;
+    if (v) recordStats(v.path, get().files, get().notes);
+    // The last vault stays remembered: the dashboard centres on it.
     set({ vault: null, files: [], notes: {}, backlinks: {}, view: { kind: "home" } });
   },
 

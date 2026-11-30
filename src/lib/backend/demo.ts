@@ -29,7 +29,12 @@ const vault: VaultInfo = { id: "demo", name: "Demo Vault", path: ROOT, lastOpene
 export const demoBackend: Backend = {
   kind: "demo",
   async knownVaults() {
-    return [vault, { id: "work", name: "Work", path: "/Work", lastOpened: clock - 864e5 }];
+    return [
+      vault,
+      { id: "work", name: "Work", path: "/Work", lastOpened: clock - 864e5 },
+      { id: "uni", name: "University", path: "/University", lastOpened: clock - 5 * 864e5 },
+      { id: "recipes", name: "Recipes", path: "/Recipes", lastOpened: clock - 30 * 864e5 },
+    ];
   },
   async pickFolder() {
     return null;

@@ -6,6 +6,7 @@ import "./lib/skins/builtins";
 import "./styles/app.css";
 import "./styles/editor.css";
 import "./styles/lists.css";
+import "./styles/dashboard.css";
 import "./styles/mobile.css";
 import "./styles/skins/redline.css";
 import "./styles/skins/levelup.css";

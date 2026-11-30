@@ -76,6 +76,14 @@ export const redlineSkin: Skin = {
   colorScheme: "dark",
   swatch: ["#0d0507", "#120709", "#ff2a3d"],
   motion: {
+    deckFocus(el, { reduced }) {
+      if (reduced) return;
+      // The dossier comes online: the name decodes and the frame flickers.
+      const card = el as HTMLElement;
+      const name = card.querySelector(".deck-name");
+      if (name) decode(name, 520);
+      animate(card, { opacity: [0.55, 1, 0.75, 1], duration: 260, ease: "steps(4)" });
+    },
     menuIn,
     menuOut,
     dialogIn(el, { reduced }) {

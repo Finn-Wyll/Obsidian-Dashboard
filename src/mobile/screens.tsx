@@ -31,6 +31,8 @@ import { Sheet } from "./Sheet";
 import { SwipeRow } from "./SwipeRow";
 import { KeyboardToolbar } from "./KeyboardToolbar";
 import { BlockDrag } from "./BlockDrag";
+import { NewVaultCard, VaultDeck } from "../components/dashboard/VaultDeck";
+import { useVaultDeck } from "../components/dashboard/Dashboard";
 import { EXPORTS, exportNote, importFiles, pickImport } from "../lib/exchange/io";
 import { EXPORT_ICONS } from "../components/ExportMenu";
 
@@ -232,7 +234,7 @@ export function BrowseScreen({ folder, backLabel }: { folder: string; backLabel:
             </button>
             <button className="m-cell" onClick={() => (setMore(false), useVault.getState().closeVault())}>
               <span className="m-cell-icon"><Folder size={21} /></span>
-              <span className="m-cell-title">Switch vault</span>
+              <span className="m-cell-title">All vaults</span>
             </button>
           </div>
         </Sheet>
@@ -469,16 +471,10 @@ export function SearchScreen({ backLabel }: { backLabel: string | null }) {
 // ---------------------------------------------------------------------------
 
 export function VaultsScreen() {
-  const [vaults, setVaults] = useState<VaultInfo[] | null>(null);
+  const { items, initial } = useVaultDeck();
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState("");
   const [error, setError] = useState("");
-  const list = useRef<HTMLDivElement>(null);
-  const load = () => void backend.knownVaults().then(setVaults).catch(() => setVaults([]));
-  useEffect(load, []);
-  useLayoutEffect(() => {
-    if (vaults && list.current) void play("listIn", [...list.current.querySelectorAll<HTMLElement>(".m-cell")]);
-  }, [vaults]);
 
   const open = async (v: VaultInfo) => {
     setError("");
@@ -508,30 +504,28 @@ export function VaultsScreen() {
     <div className="m-stack">
       <div className="m-layer">
         <Screen title="Vaults" backLabel={null}>
-          <p className="m-intro">Write in your Obsidian vaults like Notion. Pages stay plain Markdown, so Obsidian sees every change.</p>
-          <div className="m-group" ref={list}>
-            {vaults?.map((v) => (
-              <button key={v.path} className="m-cell m-cell-tall" onClick={() => void open(v)}>
-                <span className="m-vault-badge">{v.name.slice(0, 1).toUpperCase()}</span>
-                <span className="m-row-text">
-                  <span className="m-row-title">{v.name}</span>
-                  <span className="m-row-sub">{v.path}</span>
-                </span>
-                <CaretRight size={14} weight="bold" className="m-chevron" />
-              </button>
-            ))}
-            {vaults?.length === 0 && <div className="m-cell m-muted">No vaults yet.</div>}
-          </div>
-          <div className="m-group">
-            <button className="m-cell" onClick={() => void pick()} disabled={!isTauri}>
-              <span className="m-cell-icon accent"><Folder size={21} /></span>
-              <span className="m-cell-title accent">Open a vault folder…</span>
-            </button>
-            <button className="m-cell" onClick={() => setCreating(true)}>
-              <span className="m-cell-icon accent"><FolderPlus size={21} /></span>
-              <span className="m-cell-title accent">New vault</span>
-            </button>
-          </div>
+          <p className="m-intro">Swipe through your vaults. Pages stay plain Markdown, so Obsidian sees every change.</p>
+          {items && (
+            <VaultDeck
+              items={items}
+              initial={initial}
+              onOpen={(v) => void open(v)}
+              newCard={
+                <NewVaultCard
+                  creating={false}
+                  name=""
+                  setName={() => {}}
+                  error=""
+                  onStart={() => setCreating(true)}
+                  onCreate={() => {}}
+                  onCancel={() => {}}
+                  onOpenFolder={() => void pick()}
+                  canOpenFolder={isTauri}
+                  createHint=""
+                />
+              }
+            />
+          )}
           <p className="m-footnote">
             To use a vault from the Obsidian app, choose Open a vault folder and pick it in Files, for example iCloud Drive, Obsidian, then your vault.
           </p>

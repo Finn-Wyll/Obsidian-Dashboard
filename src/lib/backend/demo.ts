@@ -133,6 +133,13 @@ export const demoBackend: Backend = {
   async openUrl(url) {
     window.open(url, "_blank");
   },
+  async skinsDir() {
+    return null;
+  },
+  async listCustomSkins() {
+    return [];
+  },
+  async reveal() {},
 };
 
 // Exposed for tests that simulate edits made in Obsidian.

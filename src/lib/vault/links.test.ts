@@ -12,6 +12,9 @@ describe("links", () => {
       { target: "C D.md", embed: false },
     ]);
   });
+  it("ignores a stray [[ before a real link", () => {
+    expect(extractLinks("Type [[ or @ to link, like [[Graph basics]].")).toEqual([{ target: "Graph basics", embed: false }]);
+  });
   it("extracts tags from body and frontmatter", () => {
     expect(extractTags("---\ntags: [Project]\n---\nHi #idea/sub and #1984 not, #x1")).toEqual(["project", "idea/sub", "x1"]);
   });

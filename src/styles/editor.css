@@ -1,0 +1,637 @@
+/*
+ * BlockNote, restyled to read and behave like Notion.
+ * Every colour comes from the skin tokens.
+ */
+
+.bn-container {
+  --bn-font-family: var(--font-ui);
+  --bn-border-radius-small: 4px;
+  --bn-border-radius-medium: var(--r-sm);
+  --bn-border-radius-large: var(--r-md);
+  --bn-colors-editor-text: var(--text);
+  --bn-colors-editor-background: transparent;
+  --bn-colors-menu-text: var(--text);
+  --bn-colors-menu-background: var(--bg-elevated);
+  --bn-colors-tooltip-text: var(--bg);
+  --bn-colors-tooltip-background: var(--text);
+  --bn-colors-hovered-text: var(--text);
+  --bn-colors-hovered-background: var(--bg-hover);
+  --bn-colors-selected-text: var(--text);
+  --bn-colors-selected-background: var(--bg-active);
+  --bn-colors-disabled-text: var(--text-3);
+  --bn-colors-disabled-background: transparent;
+  --bn-colors-shadow: transparent;
+  --bn-colors-border: var(--border);
+  --bn-colors-side-menu: var(--text-3);
+  --bn-colors-highlights-yellow-background: var(--highlight);
+  --bn-colors-highlights-yellow-text: inherit;
+}
+
+.bn-container[data-color-scheme] {
+  --bn-colors-editor-background: transparent;
+  --bn-colors-editor-text: var(--text);
+  --bn-colors-menu-background: var(--bg-elevated);
+  --bn-colors-menu-text: var(--text);
+  --bn-colors-side-menu: var(--text-3);
+  --bn-colors-border: var(--border);
+  --bn-colors-hovered-background: var(--bg-hover);
+  --bn-colors-selected-background: var(--bg-active);
+}
+
+.note-editor .bn-editor {
+  background: transparent;
+  color: var(--text);
+  font-size: 16px;
+  line-height: 1.55;
+  padding-inline: 54px 0;
+  padding-block: 4px 0;
+}
+
+/* Block rhythm close to Notion's: tight paragraphs, airy headings. */
+.note-editor .bn-block-outer:not([data-prev-depth-changed]) {
+  margin: 0;
+}
+
+.note-editor .bn-block-content {
+  padding: 3px 0;
+}
+
+.note-editor [data-content-type="heading"] {
+  font-family: var(--font-display);
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.note-editor .bn-block-content[data-content-type="heading"][data-level="1"] {
+  font-size: 1.875em;
+  letter-spacing: -0.018em;
+  margin-top: 1.1em;
+}
+
+.note-editor .bn-block-content[data-content-type="heading"][data-level="2"] {
+  font-size: 1.5em;
+  letter-spacing: -0.014em;
+  margin-top: 0.9em;
+}
+
+.note-editor .bn-block-content[data-content-type="heading"][data-level="3"] {
+  font-size: 1.25em;
+  letter-spacing: -0.008em;
+  margin-top: 0.7em;
+}
+
+.note-editor .bn-block-content[data-content-type="heading"][data-level="4"],
+.note-editor .bn-block-content[data-content-type="heading"][data-level="5"],
+.note-editor .bn-block-content[data-content-type="heading"][data-level="6"] {
+  font-size: 1.07em;
+  margin-top: 0.6em;
+}
+
+.note-editor .bn-block-content[data-content-type="heading"] h1,
+.note-editor .bn-block-content[data-content-type="heading"] h2,
+.note-editor .bn-block-content[data-content-type="heading"] h3,
+.note-editor .bn-block-content[data-content-type="heading"] h4,
+.note-editor .bn-block-content[data-content-type="heading"] h5,
+.note-editor .bn-block-content[data-content-type="heading"] h6 {
+  font-size: inherit;
+  font-weight: inherit;
+}
+
+/* "Heading 4" style placeholders, as in Notion. */
+.note-editor .bn-block-content[data-content-type="heading"] .bn-inline-content.bn-is-empty::before,
+.note-editor .bn-block-content[data-content-type="heading"] .bn-inline-content:has(> .ProseMirror-trailingBreak:only-child)::before {
+  content: "Heading";
+}
+.note-editor .bn-block-content[data-content-type="heading"][data-level="1"] .bn-inline-content:has(> .ProseMirror-trailingBreak:only-child)::before {
+  content: "Heading 1";
+}
+.note-editor .bn-block-content[data-content-type="heading"][data-level="2"] .bn-inline-content:has(> .ProseMirror-trailingBreak:only-child)::before {
+  content: "Heading 2";
+}
+.note-editor .bn-block-content[data-content-type="heading"][data-level="3"] .bn-inline-content:has(> .ProseMirror-trailingBreak:only-child)::before {
+  content: "Heading 3";
+}
+.note-editor .bn-block-content[data-content-type="heading"][data-level="4"] .bn-inline-content:has(> .ProseMirror-trailingBreak:only-child)::before {
+  content: "Heading 4";
+}
+.note-editor .bn-block-content[data-content-type="heading"][data-level="5"] .bn-inline-content:has(> .ProseMirror-trailingBreak:only-child)::before {
+  content: "Heading 5";
+}
+.note-editor .bn-block-content[data-content-type="heading"][data-level="6"] .bn-inline-content:has(> .ProseMirror-trailingBreak:only-child)::before {
+  content: "Heading 6";
+}
+
+.note-editor .bn-inline-content::before,
+.note-editor [data-placeholder]::before {
+  color: var(--text-3) !important;
+}
+
+/* Lists */
+.note-editor [data-content-type="checkListItem"] input[type="checkbox"] {
+  accent-color: var(--accent);
+  width: 16px;
+  height: 16px;
+}
+
+.note-editor [data-content-type="checkListItem"][data-checked="true"] .bn-inline-content {
+  color: var(--text-3);
+  text-decoration: line-through;
+  text-decoration-color: var(--text-3);
+}
+
+/* Quote: Notion's thick left rule. */
+.note-editor [data-content-type="quote"] blockquote,
+.note-editor [data-content-type="quote"] {
+  border-left: 3px solid currentColor;
+  padding-left: 14px;
+  color: var(--text);
+  font-style: normal;
+}
+
+/* Code */
+.note-editor [data-content-type="codeBlock"] {
+  background: var(--bg-code) !important;
+  color: var(--text) !important;
+  border-radius: var(--r-md);
+  padding: 2px 0;
+  font: 13.5px/1.55 var(--font-mono);
+}
+
+.note-editor [data-content-type="codeBlock"] select {
+  color: var(--text-2) !important;
+  background: transparent !important;
+}
+
+.note-editor .bn-inline-content code,
+.note-editor code {
+  font: 0.86em var(--font-mono);
+  background: var(--bg-code);
+  color: var(--danger);
+  padding: 0.15em 0.35em;
+  border-radius: 4px;
+}
+
+.note-editor [data-content-type="codeBlock"] code {
+  background: transparent;
+  color: inherit;
+  padding: 0;
+}
+
+/* Divider */
+.note-editor [data-content-type="divider"] hr {
+  border: 0;
+  border-top: 1px solid var(--border-strong);
+  margin: 10px 0;
+}
+
+/* Highlight (==text==) */
+.note-editor [data-style-type="backgroundColor"],
+.note-editor mark {
+  background: var(--highlight) !important;
+  color: inherit !important;
+  border-radius: 2px;
+  padding: 0 1px;
+}
+
+/* Links */
+.note-editor a {
+  color: var(--link);
+  text-decoration: underline;
+  text-decoration-color: var(--link-underline);
+  text-underline-offset: 3px;
+}
+
+/* [[Wikilinks]]: the underlined page links from the screenshots. */
+.wikilink {
+  display: inline;
+  cursor: pointer;
+  color: var(--link);
+  white-space: normal;
+  border-radius: 3px;
+  padding: 0 1px;
+  transition: background 120ms ease-out;
+}
+
+.wikilink:hover {
+  background: var(--bg-hover);
+}
+
+.wikilink-icon {
+  vertical-align: -2px;
+  margin-right: 3px;
+  color: var(--text-2);
+}
+
+.wikilink-text {
+  text-decoration: underline;
+  text-decoration-color: var(--link-underline);
+  text-underline-offset: 3px;
+  font-weight: 500;
+}
+
+.wikilink[data-resolved="false"] {
+  color: var(--unresolved);
+}
+
+.wikilink[data-resolved="false"] .wikilink-text {
+  text-decoration-style: dashed;
+}
+
+.raw-inline {
+  font: 0.86em var(--font-mono);
+  color: var(--text-2);
+  background: var(--bg-code);
+  border-radius: 4px;
+  padding: 0.1em 0.3em;
+}
+
+/* Callouts: grey rounded box, coloured icon, like Notion; types from Obsidian. */
+.bn-block:has(> .node-callout) {
+  background: var(--bg-callout);
+  border-radius: var(--r-md);
+  margin: 4px 0;
+  padding: 10px 14px 10px 0;
+}
+
+.bn-block:has(> .node-callout) > .bn-block-group {
+  margin-left: 52px;
+  border: 0;
+}
+
+.bn-block:has(> .node-callout .callout[data-collapsed="true"]) > .bn-block-group {
+  display: none;
+}
+
+.bn-block:has(> .node-callout) > .bn-block-group .bn-block-outer::before {
+  display: none;
+}
+
+.callout {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding-left: 14px;
+}
+
+.callout-icon {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  margin-top: -2px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-sm);
+  color: var(--callout-color);
+  cursor: pointer;
+}
+
+.callout-icon:hover {
+  background: var(--bg-hover);
+}
+
+.callout-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.callout[data-titled="true"] .callout-content {
+  font-weight: 600;
+  color: var(--callout-color);
+}
+
+.callout-fold {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-sm);
+  color: var(--text-2);
+  transition: transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.callout-fold[data-open="true"] {
+  transform: rotate(90deg);
+}
+
+.callout-fold:hover {
+  background: var(--bg-hover);
+}
+
+/* Raw blocks: math, hidden comments, HTML. Kept as written. */
+.raw-block {
+  width: 100%;
+  border-radius: var(--r-md);
+  background: var(--bg-code);
+  padding: 8px 12px 10px;
+}
+
+.raw-block .raw-label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-3);
+  margin-bottom: 4px;
+  user-select: none;
+}
+
+.raw-block pre {
+  margin: 0;
+  font: 13.5px/1.55 var(--font-mono);
+  white-space: pre-wrap;
+  color: var(--text-2);
+}
+
+.raw-block[data-kind="comment"] pre {
+  color: var(--text-3);
+}
+
+/* Embeds */
+.embed-image {
+  margin: 4px 0;
+}
+
+.embed-image img {
+  display: block;
+  max-width: 100%;
+  border-radius: var(--r-md);
+}
+
+.embed-media {
+  width: 100%;
+  border-radius: var(--r-md);
+}
+
+.embed-note {
+  width: 100%;
+  border-left: 3px solid var(--border-strong);
+  padding: 2px 0 2px 16px;
+  margin: 4px 0;
+}
+
+.embed-note-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-2);
+  padding: 2px 6px;
+  margin-left: -6px;
+  border-radius: var(--r-sm);
+}
+
+.embed-note-head:hover {
+  background: var(--bg-hover);
+}
+
+.embed-note-head .go {
+  opacity: 0;
+  transition: opacity 120ms ease-out;
+}
+
+.embed-note:hover .embed-note-head .go {
+  opacity: 1;
+}
+
+.embed-note-body {
+  font-size: 15px;
+  color: var(--text);
+}
+
+.embed-note-body > :first-child {
+  margin-top: 4px;
+}
+
+.embed-note-body > :last-child {
+  margin-bottom: 4px;
+}
+
+.embed-file,
+.embed-missing {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: var(--r-md);
+  background: var(--bg-subtle);
+  box-shadow: inset 0 0 0 1px var(--border);
+  font-size: 14px;
+}
+
+.embed-file .sub {
+  color: var(--text-3);
+  font-size: 12.5px;
+}
+
+.embed-missing {
+  color: var(--text-3);
+}
+
+.embed-base {
+  width: 100%;
+}
+
+.base-title {
+  font-weight: 600;
+  font-size: 15px;
+  padding: 0 10px 0 2px;
+  height: 32px;
+  margin-right: 4px;
+}
+
+.base-title:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.base-add {
+  align-items: center;
+  justify-content: center;
+  flex-direction: row !important;
+  color: var(--text-3);
+  box-shadow: inset 0 0 0 1px var(--border);
+  border-style: dashed;
+}
+
+/* The slash pill: "/" and the query sit on a subtle chip, "Type to search" when empty. */
+.bn-suggestion-decorator {
+  background: var(--bg-hover);
+  border-radius: 4px;
+  padding: 2px 1px 2px 4px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+html[data-suggest-empty="true"] .bn-suggestion-decorator::after {
+  content: "Type to search";
+  color: var(--text-3);
+  padding-right: 4px;
+  pointer-events: none;
+}
+
+/* Side menu: + and ⋮⋮ in the gutter, quiet until hovered. */
+.bn-side-menu {
+  gap: 0;
+}
+
+.bn-side-menu .mantine-UnstyledButton-root,
+.bn-side-menu button {
+  color: var(--text-3) !important;
+  border-radius: 4px !important;
+  min-width: 22px;
+  height: 24px;
+}
+
+.bn-side-menu button:hover {
+  background: var(--bg-hover) !important;
+  color: var(--text-2) !important;
+}
+
+/* Mantine menus (block menu, table handles) in the skin's materials. */
+.bn-container .mantine-Menu-dropdown,
+.mantine-Menu-dropdown.bn-menu-dropdown,
+.bn-menu-dropdown {
+  background: var(--bg-elevated) !important;
+  border: 0 !important;
+  border-radius: var(--r-md) !important;
+  box-shadow: var(--shadow-menu) !important;
+  padding: 6px !important;
+  color: var(--text) !important;
+  min-width: 220px;
+}
+
+.bn-menu-dropdown .mantine-Menu-item,
+.bn-menu-item {
+  color: var(--text) !important;
+  font-size: 14px !important;
+  border-radius: var(--r-sm) !important;
+  min-height: 30px;
+}
+
+.bn-menu-dropdown .mantine-Menu-item:hover,
+.bn-menu-dropdown .mantine-Menu-item[data-hovered] {
+  background: var(--bg-hover) !important;
+}
+
+.bn-menu-dropdown .mantine-Menu-itemSection {
+  color: var(--text-2);
+}
+
+.bn-menu-dropdown .mantine-Menu-label {
+  color: var(--text-2) !important;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.bn-menu-dropdown .mantine-Menu-divider {
+  border-color: var(--border) !important;
+}
+
+/* Selection toolbar */
+.format-bar {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  padding: 4px;
+  background: var(--bg-elevated);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-menu);
+}
+
+.fmt-btn {
+  height: 28px;
+  min-width: 28px;
+  padding: 0 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border-radius: var(--r-sm);
+  color: var(--text);
+  font-size: 13.5px;
+  white-space: nowrap;
+}
+
+.fmt-btn:hover {
+  background: var(--bg-hover);
+}
+
+.fmt-btn[aria-pressed="true"] {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.fmt-btn.wide {
+  padding: 0 8px;
+}
+
+.fmt-sep {
+  width: 1px;
+  height: 18px;
+  background: var(--border);
+  margin: 0 3px;
+}
+
+.link-form {
+  display: flex;
+  gap: 6px;
+  padding: 6px !important;
+  width: 320px;
+  max-width: none;
+}
+
+.link-form input {
+  flex: 1;
+  height: 32px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-sm);
+  padding: 0 8px;
+  background: var(--bg);
+  outline: none;
+}
+
+.link-form input:focus {
+  border-color: var(--accent);
+}
+
+/* Tables */
+.note-editor .bn-block-content[data-content-type="table"] table {
+  border-collapse: collapse;
+}
+
+.note-editor .bn-block-content[data-content-type="table"] td,
+.note-editor .bn-block-content[data-content-type="table"] th {
+  border: 1px solid var(--border-strong) !important;
+  padding: 6px 9px;
+}
+
+.note-editor .bn-block-content[data-content-type="table"] th {
+  background: var(--bg-subtle);
+  font-weight: 600;
+  text-align: left;
+}
+
+/* Nested blocks: Notion has no guide line; keep it subtle. */
+.note-editor .bn-block-group .bn-block-group {
+  border-left: 0 !important;
+}
+
+.note-editor .bn-block-group .bn-block-group > .bn-block-outer:not([data-prev-depth-changed])::before {
+  border-left: 0 !important;
+}
+
+/* Selection: Notion's soft blue. */
+.note-editor .ProseMirror-selectednode > .bn-block-content,
+.note-editor .bn-block-outer.ProseMirror-selectednode {
+  background: var(--accent-soft);
+  border-radius: 4px;
+}
+
+.bn-drag-preview {
+  opacity: 0.6;
+}

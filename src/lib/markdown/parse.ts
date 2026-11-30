@@ -1,8 +1,11 @@
 // Obsidian Markdown -> editor blocks.
 import MarkdownIt from "markdown-it";
-import type Token from "markdown-it/lib/token.mjs";
+import type { Token } from "markdown-it";
 import { obsidianPlugin } from "./obsidianSyntax";
 import { CALLOUT_ALIASES, type Block, type Inline, type Styles, type TextNode } from "./model";
+
+type Meta = { target: string; alias: string; kind: string };
+const meta = (t: Token) => (t.meta ?? {}) as Meta;
 
 const md = new MarkdownIt({ html: true, breaks: true, linkify: false, typographer: false });
 md.use(obsidianPlugin);
@@ -99,7 +102,7 @@ export function inlineFromTokens(tokens: Token[]): Inline[] {
         pushText(target(), t.content, { ...styles, code: true });
         break;
       case "link_open":
-        link = { href: t.attrGet("href") ?? "", content: [] };
+        link = { href: String(t.attrGet("href") ?? ""), content: [] };
         break;
       case "link_close":
         if (link) {
@@ -108,13 +111,13 @@ export function inlineFromTokens(tokens: Token[]): Inline[] {
         }
         break;
       case "wikilink":
-        out.push({ type: "wikilink", props: { target: t.meta.target, alias: t.meta.alias } });
+        out.push({ type: "wikilink", props: { target: meta(t).target, alias: meta(t).alias } });
         break;
       case "obsidian_embed":
         out.push({ type: "rawInline", props: { md: t.markup } });
         break;
       case "image": {
-        const src = t.attrGet("src") ?? "";
+        const src = String(t.attrGet("src") ?? "");
         const alt = t.content ?? "";
         const title = t.attrGet("title");
         out.push({
@@ -157,14 +160,14 @@ function paragraphToBlock(node: TNode): Block {
   if (kids.length === 1 && kids[0].type === "obsidian_embed") {
     return {
       type: "embed",
-      props: { target: kids[0].meta.target, alias: kids[0].meta.alias, syntax: "wiki" },
+      props: { target: meta(kids[0]).target, alias: meta(kids[0]).alias, syntax: "wiki" },
     };
   }
   if (kids.length === 1 && kids[0].type === "image") {
     return {
       type: "embed",
       props: {
-        target: kids[0].attrGet("src") ?? "",
+        target: String(kids[0].attrGet("src") ?? ""),
         alias: kids[0].content ?? "",
         syntax: "markdown",
       },
@@ -319,7 +322,7 @@ function convert(nodes: TNode[]): Block[] {
         out.push({ type: "rawMarkdown", props: { kind: "html" }, content: t.content.replace(/\n+$/, "") });
         break;
       case "obsidian_raw":
-        out.push({ type: "rawMarkdown", props: { kind: t.meta.kind }, content: t.content });
+        out.push({ type: "rawMarkdown", props: { kind: meta(t).kind }, content: t.content });
         break;
       default:
         break;

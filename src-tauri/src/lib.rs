@@ -514,6 +514,57 @@ fn open_url(url: String) -> CmdResult<()> {
     cmd.arg(url).spawn().map(|_| ()).map_err(err)
 }
 
+// ---------------------------------------------------------------------------
+// Custom skins: <config>/Inkwell/skins/<name>/{skin.json, skin.css}
+
+fn skins_root() -> Option<PathBuf> {
+    dirs::config_dir().map(|d| d.join("Inkwell").join("skins"))
+}
+
+#[tauri::command]
+fn skins_dir() -> CmdResult<String> {
+    let dir = skins_root().ok_or("No config directory")?;
+    fs::create_dir_all(&dir).map_err(err)?;
+    Ok(dir.to_string_lossy().into_owned())
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct CustomSkin {
+    id: String,
+    manifest: String,
+    css: String,
+}
+
+#[tauri::command]
+fn list_custom_skins() -> Vec<CustomSkin> {
+    let Some(dir) = skins_root() else { return vec![] };
+    let Ok(entries) = fs::read_dir(dir) else { return vec![] };
+    let mut out = Vec::new();
+    for e in entries.flatten() {
+        let p = e.path();
+        if !p.is_dir() {
+            continue;
+        }
+        let Ok(manifest) = fs::read_to_string(p.join("skin.json")) else { continue };
+        let css = fs::read_to_string(p.join("skin.css")).unwrap_or_default();
+        out.push(CustomSkin { id: e.file_name().to_string_lossy().into_owned(), manifest, css });
+    }
+    out
+}
+
+/// Reveals a folder in Finder / Explorer / the file manager.
+#[tauri::command]
+fn reveal(path: String) -> CmdResult<()> {
+    #[cfg(target_os = "macos")]
+    let mut cmd = Command::new("open");
+    #[cfg(target_os = "windows")]
+    let mut cmd = Command::new("explorer");
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let mut cmd = Command::new("xdg-open");
+    cmd.arg(path).spawn().map(|_| ()).map_err(err)
+}
+
 #[tauri::command]
 fn now_ms() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
@@ -556,6 +607,9 @@ pub fn run() {
             obsidian_cli,
             headless_cli,
             open_url,
+            skins_dir,
+            list_custom_skins,
+            reveal,
             now_ms
         ])
         .run(tauri::generate_context!())

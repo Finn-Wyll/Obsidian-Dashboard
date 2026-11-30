@@ -1,0 +1,127 @@
+import { Database, FilePlus, FileText, Graph, MagnifyingGlass } from "@phosphor-icons/react";
+import { useLayoutEffect, useMemo, useRef, useState, type JSX } from "react";
+import { splitFrontmatter } from "../lib/markdown/note";
+import { useVault } from "../lib/vault/store";
+import { play } from "../lib/skins/registry";
+import { Dialog } from "./ui/Dialog";
+
+type Result = { key: string; title: string; sub?: string; snippet?: [string, string, string]; icon: JSX.Element; run: () => void };
+
+function findSnippet(text: string, q: string): [string, string, string] | undefined {
+  const i = text.toLowerCase().indexOf(q);
+  if (i < 0) return undefined;
+  const start = Math.max(0, i - 40);
+  return [(start ? "…" : "") + text.slice(start, i), text.slice(i, i + q.length), text.slice(i + q.length, i + q.length + 80)];
+}
+
+/** ⌘K: jump to any page, search inside pages, or create one. */
+export function CommandPalette() {
+  const notes = useVault((s) => s.notes);
+  const [q, setQ] = useState("");
+  const [sel, setSel] = useState(0);
+  const listRef = useRef<HTMLDivElement>(null);
+  const close = () => useVault.getState().set({ paletteOpen: false });
+
+  const results = useMemo<Result[]>(() => {
+    const s = useVault.getState();
+    const query = q.trim().toLowerCase();
+    const all = Object.values(notes);
+    const scored = all
+      .map((n) => {
+        const name = n.path.split("/").pop()!.replace(/\.(md|base)$/i, "");
+        const lower = name.toLowerCase();
+        let score = -1;
+        let snip: Result["snippet"];
+        if (!query) score = 10 - Math.min(9, (Date.now() - n.mtime) / 864e5);
+        else if (lower === query) score = 100;
+        else if (lower.startsWith(query)) score = 80;
+        else if (lower.includes(query)) score = 60;
+        else {
+          const body = splitFrontmatter(n.content).body.replace(/\s+/g, " ");
+          snip = findSnippet(body, query);
+          if (snip) score = 20;
+        }
+        return { n, name, score, snip };
+      })
+      .filter((x) => x.score >= 0)
+      .sort((a, b) => b.score - a.score || b.n.mtime - a.n.mtime)
+      .slice(0, 40);
+    const out: Result[] = scored.map(({ n, name, snip }) => ({
+      key: n.path,
+      title: name,
+      sub: n.path.includes("/") ? n.path.slice(0, n.path.lastIndexOf("/")) : undefined,
+      snippet: snip,
+      icon: /\.base$/i.test(n.path) ? <Database size={18} /> : <FileText size={18} />,
+      run: () => s.navigate({ kind: "note", path: n.path }),
+    }));
+    if (query && !scored.some((x) => x.name.toLowerCase() === query)) {
+      out.push({
+        key: "create",
+        title: `New page “${q.trim()}”`,
+        icon: <FilePlus size={18} />,
+        run: async () => {
+          const p = await s.createNote("", q.trim());
+          s.navigate({ kind: "note", path: p });
+        },
+      });
+    }
+    if (!query || "graph".startsWith(query)) {
+      out.push({ key: "graph", title: "Open graph view", icon: <Graph size={18} />, run: () => s.navigate({ kind: "graph" }) });
+    }
+    return out;
+  }, [q, notes]);
+
+  useLayoutEffect(() => setSel(0), [q]);
+  useLayoutEffect(() => {
+    if (listRef.current) void play("listIn", [...listRef.current.children].slice(0, 12) as HTMLElement[]);
+  }, []);
+  useLayoutEffect(() => {
+    listRef.current?.querySelector('[data-selected="true"]')?.scrollIntoView({ block: "nearest" });
+  }, [sel]);
+
+  const choose = (r: Result | undefined) => {
+    if (!r) return;
+    close();
+    r.run();
+  };
+
+  return (
+    <Dialog onClose={close} label="Search pages">
+      <div className="palette-input">
+        <MagnifyingGlass size={18} />
+        <input
+          autoFocus
+          placeholder="Search pages or create one"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "ArrowDown") (e.preventDefault(), setSel((i) => Math.min(results.length - 1, i + 1)));
+            if (e.key === "ArrowUp") (e.preventDefault(), setSel((i) => Math.max(0, i - 1)));
+            if (e.key === "Enter") (e.preventDefault(), choose(results[sel]));
+          }}
+          aria-label="Search pages"
+        />
+      </div>
+      <div className="palette-results" ref={listRef} role="listbox">
+        {!q && <div className="menu-group-label">Recent</div>}
+        {results.map((r, i) => (
+          <button key={r.key} className="menu-item" data-selected={i === sel} onMouseMove={() => setSel(i)} onClick={() => choose(r)} role="option" aria-selected={i === sel}>
+            <span className="icon">{r.icon}</span>
+            <span className="title">
+              {r.title}
+              {r.snippet && (
+                <span className="palette-snippet">
+                  {r.snippet[0]}
+                  <mark>{r.snippet[1]}</mark>
+                  {r.snippet[2]}
+                </span>
+              )}
+            </span>
+            {r.sub && <span className="sub">{r.sub}</span>}
+          </button>
+        ))}
+        {results.length === 0 && <div className="menu-empty">No pages match.</div>}
+      </div>
+    </Dialog>
+  );
+}

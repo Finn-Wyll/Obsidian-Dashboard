@@ -1,9 +1,7 @@
 // markdown-it extensions for the Obsidian-specific syntax we need to keep
 // structured: [[wikilinks]], ![[embeds]], ==highlights==, $$math$$ blocks and
 // %%comment%% blocks.
-import type MarkdownIt from "markdown-it";
-import type StateInline from "markdown-it/lib/rules_inline/state_inline.mjs";
-import type StateBlock from "markdown-it/lib/rules_block/state_block.mjs";
+import type { MarkdownIt, StateBlock, StateInline } from "markdown-it";
 
 export function splitWikiTarget(inner: string): { target: string; alias: string } {
   // [[target|alias]]. In tables the pipe is escaped as \|.

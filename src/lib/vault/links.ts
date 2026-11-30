@@ -16,7 +16,7 @@ export function extractLinks(content: string): LinkRef[] {
   const { body } = splitFrontmatter(content);
   const text = stripCode(body);
   const out: LinkRef[] = [];
-  const wiki = /(!?)\[\[([^\]\n]+?)\]\]/g;
+  const wiki = /(!?)\[\[([^[\]\n]+?)\]\]/g;
   for (let m; (m = wiki.exec(text)); ) {
     const target = m[2].split(/\\?\|/)[0].trim();
     if (target) out.push({ target, embed: m[1] === "!" });

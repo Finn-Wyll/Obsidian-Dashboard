@@ -1,0 +1,167 @@
+import "@blocknote/mantine/style.css";
+import { en } from "@blocknote/core/locales";
+import { BlockNoteView } from "@blocknote/mantine";
+import { FormattingToolbarController, SideMenuController, SuggestionMenuController, useCreateBlockNote } from "@blocknote/react";
+import { useEffect, useMemo, useRef } from "react";
+import type { Block } from "../../lib/markdown/model";
+import { serializeBody } from "../../lib/markdown/note";
+import { linkTarget, useVault } from "../../lib/vault/store";
+import { useSkin } from "../../lib/skins/registry";
+import { LinkMenu, SlashMenu, type LinkItem } from "./Menus";
+import { filterSlashItems, getSlashItems } from "./slashItems";
+import { linkMode } from "./linkMode";
+import { schema, type Editor } from "./schema";
+import { FormatBar, NotionSideMenu } from "./Toolbars";
+
+const dictionary = {
+  ...en,
+  placeholders: {
+    ...en.placeholders,
+    default: "Press / to insert blocks",
+    emptyDocument: "Press / to insert blocks",
+    heading: "Heading",
+    bulletListItem: "List",
+    numberedListItem: "List",
+    checkListItem: "To-do",
+  },
+};
+
+function markSuggestEmpty(query: string) {
+  document.documentElement.dataset.suggestEmpty = query ? "false" : "true";
+}
+
+function scoreName(name: string, q: string) {
+  const n = name.toLowerCase();
+  if (n === q) return 0;
+  if (n.startsWith(q)) return 1;
+  if (n.split(/[\s\-_/]+/).some((w) => w.startsWith(q))) return 2;
+  if (n.includes(q)) return 3;
+  // Subsequence match: "gdn" finds "Garden".
+  let i = 0;
+  for (const c of n) if (c === q[i]) i++;
+  return i === q.length ? 4 : -1;
+}
+
+export function NoteEditor({
+  path,
+  blocks,
+  onChange,
+  editorRef,
+}: {
+  path: string;
+  blocks: Block[];
+  /** Called with the body as Markdown whenever the document changes. */
+  onChange: (markdown: string) => void;
+  editorRef?: React.MutableRefObject<Editor | null>;
+}) {
+  const initial = useMemo(() => (blocks.length ? (blocks as never) : undefined), [path]); // eslint-disable-line react-hooks/exhaustive-deps
+  const editor = useCreateBlockNote(
+    {
+      schema,
+      initialContent: initial,
+      dictionary: dictionary as never,
+      trailingBlock: true,
+      tables: { headers: true, splitCells: false, cellBackgroundColor: false, cellTextColor: false },
+      animations: true,
+    },
+    [path],
+  ) as unknown as Editor;
+  if (editorRef) editorRef.current = editor;
+  const scheme = useSkin((s) => s.scheme);
+  const changeRef = useRef(onChange);
+  changeRef.current = onChange;
+
+  useEffect(() => {
+    return editor.onChange(() => {
+      changeRef.current(serializeBody(editor.document as unknown as Block[]));
+    });
+  }, [editor]);
+
+  const slashItems = useMemo(() => getSlashItems(editor), [editor]);
+
+  const getLinkItems = async (query: string): Promise<LinkItem[]> => {
+    markSuggestEmpty(query);
+    const q = query.trim().toLowerCase();
+    const files = useVault.getState().files.filter((f) => f.kind === "file" && f.path !== path);
+    const scored = files
+      .map((f) => {
+        const name = f.path.split("/").pop()!.replace(/\.(md|base)$/i, "");
+        return { f, name, s: q ? scoreName(name, q) : /\.(md|base)$/i.test(f.path) ? 5 : 9 };
+      })
+      .filter((x) => x.s >= 0 && x.s < 9)
+      .sort((a, b) => a.s - b.s || b.f.mtime - a.f.mtime)
+      .slice(0, 30);
+    const insert = (target: string) => {
+      if (linkMode.embed) {
+        linkMode.embed = false;
+        const cur = editor.getTextCursorPosition().block;
+        const empty = Array.isArray(cur.content) && cur.content.length === 0;
+        const embed = { type: "embed", props: { target, alias: "", syntax: "wiki" } } as never;
+        if (empty) editor.updateBlock(cur, embed);
+        else editor.insertBlocks([embed], cur, "after");
+        return;
+      }
+      editor.insertInlineContent([{ type: "wikilink", props: { target, alias: "" } }, " "] as never);
+    };
+    const items: LinkItem[] = scored.map(({ f, name }) => ({
+      title: name,
+      sub: f.path.includes("/") ? f.path.slice(0, f.path.lastIndexOf("/")) : "",
+      path: f.path,
+      onItemClick: () => insert(linkTarget(f.path)),
+    }));
+    const exact = scored.some((x) => x.name.toLowerCase() === q);
+    if (query.trim() && !exact) {
+      items.push({
+        title: `New page “${query.trim()}”`,
+        sub: "",
+        path: null,
+        create: query.trim(),
+        onItemClick: async () => {
+          const s = useVault.getState();
+          const folder = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
+          const created = await s.createNote(folder, query.trim());
+          insert(linkTarget(created));
+        },
+      });
+    }
+    return items;
+  };
+
+  return (
+    <BlockNoteView
+      editor={editor as never}
+      theme={scheme === "system" ? undefined : scheme}
+      slashMenu={false}
+      formattingToolbar={false}
+      sideMenu={false}
+      emojiPicker={false}
+      filePanel={false}
+      className="note-editor"
+      data-skin-editor
+    >
+      <SideMenuController sideMenu={NotionSideMenu} />
+      <FormattingToolbarController formattingToolbar={FormatBar} />
+      <SuggestionMenuController
+        triggerCharacter="/"
+        getItems={async (query) => {
+          markSuggestEmpty(query);
+          return filterSlashItems(slashItems, query);
+        }}
+        suggestionMenuComponent={SlashMenu as never}
+        onItemClick={(item: { onItemClick: () => void }) => item.onItemClick()}
+      />
+      <SuggestionMenuController
+        triggerCharacter="[["
+        getItems={getLinkItems}
+        suggestionMenuComponent={LinkMenu as never}
+        onItemClick={(item: LinkItem) => item.onItemClick()}
+      />
+      <SuggestionMenuController
+        triggerCharacter="@"
+        getItems={getLinkItems}
+        suggestionMenuComponent={LinkMenu as never}
+        onItemClick={(item: LinkItem) => item.onItemClick()}
+      />
+    </BlockNoteView>
+  );
+}

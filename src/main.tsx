@@ -1,0 +1,16 @@
+import { StrictMode } from "react";
+import { createRoot } from "react-dom/client";
+import App from "./App";
+import { isTauri } from "./lib/backend";
+import "./lib/skins/builtins";
+import "./styles/app.css";
+import "./styles/editor.css";
+import "./styles/skins/redline.css";
+
+if (isTauri) document.documentElement.classList.add("native");
+
+createRoot(document.getElementById("root")!).render(
+  <StrictMode>
+    <App />
+  </StrictMode>,
+);

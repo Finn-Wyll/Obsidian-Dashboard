@@ -54,4 +54,9 @@ export interface Backend {
   obsidianCli(args: string[], cwd?: string): Promise<RunOutput>;
   headless(args: string[]): Promise<RunOutput>;
   openUrl(url: string): Promise<void>;
+
+  /** Folder holding user skins (created if missing). */
+  skinsDir(): Promise<string | null>;
+  listCustomSkins(): Promise<{ id: string; manifest: string; css: string }[]>;
+  reveal(path: string): Promise<void>;
 }

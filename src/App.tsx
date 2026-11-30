@@ -1,0 +1,203 @@
+import { ArrowSquareOut, CaretLeft, CaretRight, SidebarSimple, SquareHalf } from "@phosphor-icons/react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { isTauri } from "./lib/backend";
+import { activeSkin, prefersReducedMotion, useSkin, allSkins, play } from "./lib/skins/registry";
+import { loadCustomSkins } from "./lib/skins/custom";
+import { rememberedVault, useVault } from "./lib/vault/store";
+import { CommandPalette } from "./components/CommandPalette";
+import { GraphView } from "./components/GraphView";
+import { Home } from "./components/Home";
+import { Inspector } from "./components/Inspector";
+import { NotePage, saveState } from "./components/NotePage";
+import { Settings } from "./components/Settings";
+import { Sidebar } from "./components/Sidebar";
+import { Toasts } from "./components/ui/Toasts";
+import { VaultPicker } from "./components/VaultPicker";
+
+/** Applies the active skin: data attributes, custom CSS and ambient motion. */
+function SkinController() {
+  const skinId = useSkin((s) => s.skinId);
+  const scheme = useSkin((s) => s.scheme);
+  const custom = useSkin((s) => s.custom);
+  useEffect(() => {
+    void loadCustomSkins();
+  }, []);
+  useEffect(() => {
+    const skin = activeSkin();
+    const root = document.documentElement;
+    root.dataset.skin = skin.id;
+    const forced = skin.colorScheme ?? (scheme === "system" ? null : scheme);
+    if (forced) root.dataset.theme = forced;
+    else delete root.dataset.theme;
+    let style = document.getElementById("custom-skin") as HTMLStyleElement | null;
+    if (skin.css) {
+      if (!style) {
+        style = document.createElement("style");
+        style.id = "custom-skin";
+        document.head.appendChild(style);
+      }
+      style.textContent = skin.css;
+    } else style?.remove();
+    const stop = !prefersReducedMotion() && skin.motion.ambient ? skin.motion.ambient(document.body) : null;
+    return () => stop?.();
+  }, [skinId, scheme, custom]);
+  return null;
+}
+
+function SaveIndicator() {
+  const [s, setS] = useState(saveState.value);
+  useEffect(() => {
+    saveState.listeners.add(setS);
+    return () => void saveState.listeners.delete(setS);
+  }, []);
+  return <span className="saved-state" aria-live="polite">{s}</span>;
+}
+
+function Toolbar({ sidebar, toggleSidebar }: { sidebar: boolean; toggleSidebar: () => void }) {
+  const view = useVault((s) => s.view);
+  const canBack = useVault((s) => s.historyIndex > 0);
+  const canForward = useVault((s) => s.historyIndex < s.history.length - 1);
+  const inspector = useVault((s) => s.inspectorOpen);
+  const crumbs = view.kind === "note" ? view.path.replace(/\.(md|base)$/i, "").split("/") : [view.kind === "graph" ? "Graph" : "Home"];
+  return (
+    <header className="toolbar drag" data-tauri-drag-region>
+      {!sidebar && (
+        <button
+          className="icon-btn no-drag"
+          title="Show sidebar (⌘\)"
+          onClick={toggleSidebar}
+          style={isTauri ? { marginLeft: 72 } : undefined}
+        >
+          <SidebarSimple size={17} />
+        </button>
+      )}
+      <button className="icon-btn no-drag" title="Back (⌘[)" disabled={!canBack} onClick={() => useVault.getState().back()}>
+        <CaretLeft size={16} />
+      </button>
+      <button className="icon-btn no-drag" title="Forward (⌘])" disabled={!canForward} onClick={() => useVault.getState().forward()}>
+        <CaretRight size={16} />
+      </button>
+      <nav className="crumbs" aria-label="Location">
+        {crumbs.map((c, i) => (
+          <span key={i} style={{ display: "contents" }}>
+            {i > 0 && <span className="sep">/</span>}
+            <span>{c}</span>
+          </span>
+        ))}
+      </nav>
+      <div className="spacer" data-tauri-drag-region />
+      {view.kind === "note" && (
+        <>
+          <SaveIndicator />
+          <button className="text-btn no-drag" onClick={() => void useVault.getState().openInObsidian(view.path)} title="Open this page in Obsidian">
+            <ArrowSquareOut size={15} /> Obsidian
+          </button>
+          <button
+            className="icon-btn no-drag"
+            title={inspector ? "Hide links panel" : "Show links panel"}
+            aria-pressed={inspector}
+            onClick={() => useVault.getState().set({ inspectorOpen: !inspector })}
+          >
+            <SquareHalf size={17} weight={inspector ? "fill" : "regular"} style={{ transform: "scaleX(-1)" }} />
+          </button>
+        </>
+      )}
+    </header>
+  );
+}
+
+function Workspace() {
+  const view = useVault((s) => s.view);
+  const inspector = useVault((s) => s.inspectorOpen);
+  const ref = useRef<HTMLDivElement>(null);
+  const key = view.kind === "note" ? view.path : view.kind;
+  useLayoutEffect(() => {
+    ref.current?.scrollTo({ top: 0 });
+    if (view.kind !== "note") void play("pageIn", ref.current?.firstElementChild as HTMLElement);
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (view.kind === "graph") return <GraphView />;
+  return (
+    <div className="workspace" style={view.kind === "note" && inspector ? undefined : { gridTemplateColumns: "minmax(0,1fr)" }}>
+      <div className="scroller" ref={ref}>
+        {view.kind === "note" ? <NotePage key={view.path} path={view.path} /> : <Home />}
+      </div>
+      {view.kind === "note" && inspector && /\.md$/i.test(view.path) && <Inspector path={view.path} />}
+    </div>
+  );
+}
+
+export default function App() {
+  const vault = useVault((s) => s.vault);
+  const palette = useVault((s) => s.paletteOpen);
+  const settings = useVault((s) => s.settingsOpen);
+  const [sidebar, setSidebar] = useState(true);
+
+  // Reopen the last vault, like Obsidian does.
+  useEffect(() => {
+    const last = rememberedVault();
+    if (last && !useVault.getState().vault) {
+      void useVault
+        .getState()
+        .openVault({ id: last, name: last.split(/[\\/]/).pop() ?? last, path: last })
+        .catch(() => useVault.getState().set({ loading: false }));
+    }
+  }, []);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const mod = e.metaKey || e.ctrlKey;
+      if (!mod || !useVault.getState().vault) return;
+      const s = useVault.getState();
+      const k = e.key.toLowerCase();
+      if (k === "k" || k === "o" || k === "p") {
+        // ⌘K inside selected text is "add link" in the editor; leave that alone.
+        const sel = window.getSelection();
+        if (k === "k" && sel && !sel.isCollapsed && (e.target as HTMLElement).closest?.(".bn-editor")) return;
+        e.preventDefault();
+        s.set({ paletteOpen: !s.paletteOpen });
+      } else if (k === "n") {
+        e.preventDefault();
+        void s.createNote("", "Untitled").then((p) => s.navigate({ kind: "note", path: p }));
+      } else if (k === "g") {
+        e.preventDefault();
+        s.navigate({ kind: "graph" });
+      } else if (k === "\\") {
+        e.preventDefault();
+        setSidebar((v) => !v);
+      } else if (k === "[") {
+        e.preventDefault();
+        s.back();
+      } else if (k === "]") {
+        e.preventDefault();
+        s.forward();
+      } else if (k === ",") {
+        e.preventDefault();
+        s.set({ settingsOpen: true });
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  void allSkins;
+  return (
+    <>
+      <SkinController />
+      {vault ? (
+        <div className="shell" data-sidebar={sidebar ? "shown" : "hidden"}>
+          {sidebar ? <Sidebar onHide={() => setSidebar(false)} /> : <div />}
+          <main className="main">
+            <Toolbar sidebar={sidebar} toggleSidebar={() => setSidebar(true)} />
+            <Workspace />
+          </main>
+        </div>
+      ) : (
+        <VaultPicker />
+      )}
+      {palette && <CommandPalette />}
+      {settings && <Settings />}
+      <Toasts />
+    </>
+  );
+}

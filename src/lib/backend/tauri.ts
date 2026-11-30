@@ -42,4 +42,7 @@ export const tauriBackend: Backend = {
   obsidianCli: (args, cwd) => invoke<RunOutput>("obsidian_cli", { args, cwd: cwd ?? null }),
   headless: (args) => invoke<RunOutput>("headless_cli", { args }),
   openUrl: (url) => invoke("open_url", { url }),
+  skinsDir: () => invoke<string>("skins_dir"),
+  listCustomSkins: () => invoke<{ id: string; manifest: string; css: string }[]>("list_custom_skins"),
+  reveal: (path) => invoke("reveal", { path }),
 };

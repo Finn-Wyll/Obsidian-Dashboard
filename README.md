@@ -23,7 +23,7 @@ Built with Tauri 2 (Rust) and React. macOS is the focus; Windows and Linux build
   - Back and forward buttons.
   - ⌘K search across titles and text.
   - Live reload when you edit the same file in Obsidian.
-- **Skins**: *Paper* (default; native, quiet, light and dark) and *Redline* (neon-noir HUD with glitch animations), plus your own.
+- **Skins**: *Paper* (default; native, quiet, light and dark), *Redline* (neon-noir HUD), *Level Up* (comic and arcade), *Glam* (hot pink and glossy) and *Into Place* (wax rainbows and falling pieces), plus your own.
 
 ## iPhone app
 
@@ -118,6 +118,23 @@ Settings (⌘,) shows whether each tool was found.
 ## Skins
 
 A skin restyles the app through CSS tokens and replaces its animations through named motion hooks: `menuIn`, `menuOut`, `dialogIn`, `dialogOut`, `pageIn`, `listIn`, `toastIn`, `toastOut`, `headingIn` and `press`. A skin can also run an `ambient` effect. All motion respects **Reduce motion** (plain cross-fades, no ambient effects) and **Reduce transparency**.
+
+**More built-in skins.** Each one has its own animations, and each reacts to creating, saving and deleting pages. These are original designs inspired by a look, with no names, characters, logos, fonts or artwork from the originals.
+
+- **Level Up**, inspired by the comic and video-game style of Scott Pilgrim:
+  - comic-panel ink outlines and halftone paper
+  - pages slam in and menus pop with overshoot
+  - "+1 PAGE" floats up when you create a page; "K.O.!" bursts with a screen shake when you delete one
+  - a hit-combo counter climbs while you type fast
+- **Glam**, inspired by Barbie:
+  - hot pink, glossy pill buttons and rounded type, in light and dark
+  - bouncy springs and sparkle bursts
+  - a gloss shine sweeps across buttons every few seconds
+- **Into Place**, inspired by *Jigsaw Falling Into Place* and the *In Rainbows* era:
+  - melted-wax rainbow edges on black, with condensed caps
+  - pages and lists fall in like jigsaw pieces and settle into place
+  - wax drips run down from the top edge now and then
+  - a deleted page breaks into falling pieces
 
 **Custom skins** are folders in `~/Library/Application Support/Inkwell/skins/`. Use **Settings → Open skins folder**, then **Reload skins**. Each folder holds:
 

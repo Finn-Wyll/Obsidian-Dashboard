@@ -26,7 +26,15 @@ export type MotionContext = {
   origin?: DOMRect;
 };
 
+/** Moments a skin can celebrate or react to. */
+export type SkinEvent = "create" | "delete" | "save";
+
 export type SkinMotion = Partial<Record<MotionHook, MotionFn>> & {
+  /**
+   * Reactions to things the user did (a page created, deleted, saved).
+   * `origin` is where on screen it happened, when known. Never called with reduced motion.
+   */
+  event?: (name: SkinEvent, origin: DOMRect | null) => void;
   /**
    * Long-running effects (ambient glitches, background shaders). Called once
    * when the skin activates; return a cleanup. Never called with reduced motion.

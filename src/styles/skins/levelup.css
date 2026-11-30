@@ -1,0 +1,247 @@
+/*
+ * Level Up skin. Comic panels: 2px ink outlines, hard offset shadows,
+ * halftone paper. One accent (magenta); yellow is reserved for highlights
+ * and score pops. Radius scale: 3 / 4 / 6px.
+ */
+:root[data-skin="levelup"] {
+  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI Variable Display", system-ui, sans-serif;
+  --r-sm: 3px;
+  --r-md: 4px;
+  --r-lg: 6px;
+  --ink: #121212;
+
+  --bg: #fdfcf7;
+  --bg-sidebar: #ffffff;
+  --bg-sidebar-solid: #ffffff;
+  --bg-elevated: #ffffff;
+  --bg-hover: rgba(255, 212, 0, 0.28);
+  --bg-active: #ffd400;
+  --bg-subtle: #ffffff;
+  --bg-callout: #ffffff;
+  --bg-code: #f2f0e6;
+  --text: #121212;
+  --text-2: #4a4a48;
+  --text-3: #8b8a84;
+  --border: rgba(18, 18, 18, 0.2);
+  --border-strong: #121212;
+  --accent: #ff2e88;
+  --accent-text: #ffffff;
+  --accent-soft: rgba(255, 46, 136, 0.14);
+  --highlight: #ffe45c;
+  --danger: #e8222f;
+  --link: #121212;
+  --link-underline: #ff2e88;
+  --unresolved: #8b8a84;
+  --tag-bg: #ffd400;
+  --tag-text: #121212;
+  --shadow-menu: 0 0 0 2px #121212, 4px 4px 0 #121212;
+  --shadow-panel: 0 0 0 2.5px #121212, 7px 7px 0 #121212;
+  --scrim: rgba(18, 18, 18, 0.35);
+  --graph-node: #121212;
+  --graph-node-active: #ff2e88;
+  --graph-edge: rgba(18, 18, 18, 0.35);
+  --graph-label: #121212;
+
+  --c-note: #2e8bff;
+  --c-info: #2e8bff;
+  --c-tip: #00b37e;
+  --c-success: #00b37e;
+  --c-warning: #ff9500;
+  --c-question: #ff9500;
+  --c-danger: #e8222f;
+  --c-failure: #e8222f;
+  --c-bug: #e8222f;
+  --c-example: #8a4dff;
+  --c-quote: #121212;
+
+  --m-bg: #fdfcf7;
+  --m-cell: #ffffff;
+  --m-fill: rgba(18, 18, 18, 0.07);
+  --m-separator: rgba(18, 18, 18, 0.22);
+  --m-bar: rgba(255, 255, 255, 0.92);
+  --m-pressed: rgba(255, 212, 0, 0.45);
+  --m-grabber: #121212;
+  --m-folder: #ff2e88;
+}
+
+/* Halftone dots on the paper (static, fixed, never repaints on scroll). */
+:root[data-skin="levelup"] body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: radial-gradient(rgba(18, 18, 18, 0.07) 1px, transparent 1.4px);
+  background-size: 9px 9px;
+}
+
+:root[data-skin="levelup"] .sidebar {
+  border-right: 2.5px solid var(--ink);
+}
+
+:root[data-skin="levelup"] .main,
+:root[data-skin="levelup"] .scroller {
+  background: transparent;
+}
+
+:root[data-skin="levelup"] .page-title,
+:root[data-skin="levelup"] .home h1,
+:root[data-skin="levelup"] .picker-brand h1,
+:root[data-skin="levelup"] .m-large-title {
+  font-weight: 900;
+  font-style: italic;
+  text-transform: uppercase;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+  text-shadow: 3px 3px 0 var(--accent);
+}
+
+:root[data-skin="levelup"] .note-editor [data-content-type="heading"] {
+  font-weight: 900;
+  font-style: italic;
+  text-transform: uppercase;
+}
+
+:root[data-skin="levelup"] .note-editor [data-content-type="heading"] .bn-inline-content {
+  display: inline;
+  background: linear-gradient(transparent 62%, var(--highlight) 62%);
+}
+
+:root[data-skin="levelup"] .sidebar-section,
+:root[data-skin="levelup"] .inspector h3,
+:root[data-skin="levelup"] .menu-group-label,
+:root[data-skin="levelup"] .home h2,
+:root[data-skin="levelup"] .m-group-label {
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink);
+}
+
+/* Comic panels */
+:root[data-skin="levelup"] .bn-block:has(> .node-callout),
+:root[data-skin="levelup"] .recent-card,
+:root[data-skin="levelup"] .local-graph,
+:root[data-skin="levelup"] .base-card,
+:root[data-skin="levelup"] .m-group,
+:root[data-skin="levelup"] .m-graph-card {
+  border: 2px solid var(--ink);
+  box-shadow: 4px 4px 0 var(--ink);
+}
+
+:root[data-skin="levelup"] .recent-card:hover {
+  transform: translate(-2px, -2px) rotate(-0.6deg);
+  box-shadow: 6px 6px 0 var(--accent);
+}
+
+:root[data-skin="levelup"] .menu,
+:root[data-skin="levelup"] .format-bar {
+  transform: rotate(-0.6deg);
+}
+
+:root[data-skin="levelup"] .primary-btn,
+:root[data-skin="levelup"] .m-filled-btn {
+  border: 2px solid var(--ink);
+  box-shadow: 3px 3px 0 var(--ink);
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+:root[data-skin="levelup"] .secondary-btn {
+  border: 2px solid var(--ink);
+  box-shadow: 3px 3px 0 var(--ink);
+  background: #fff;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+:root[data-skin="levelup"] .primary-btn:active,
+:root[data-skin="levelup"] .secondary-btn:active,
+:root[data-skin="levelup"] .m-filled-btn:active {
+  transform: translate(3px, 3px);
+  box-shadow: 0 0 0 var(--ink);
+}
+
+:root[data-skin="levelup"] .tree-row[aria-current="page"],
+:root[data-skin="levelup"] .nav-item[aria-current="page"] {
+  background: var(--highlight);
+  box-shadow: inset 0 0 0 2px var(--ink);
+  color: var(--ink);
+  font-weight: 800;
+}
+
+:root[data-skin="levelup"] .vault-badge,
+:root[data-skin="levelup"] .m-vault-badge {
+  border: 2px solid var(--ink);
+  font-weight: 900;
+}
+
+:root[data-skin="levelup"] .wikilink-text {
+  text-decoration-thickness: 2px;
+}
+
+:root[data-skin="levelup"] .chip.tag {
+  border: 1.5px solid var(--ink);
+  font-weight: 700;
+}
+
+:root[data-skin="levelup"] .toast {
+  background: var(--highlight);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  box-shadow: 4px 4px 0 var(--ink);
+  font-weight: 800;
+}
+
+:root[data-skin="levelup"] .m-sheet,
+:root[data-skin="levelup"] .m-toolbar,
+:root[data-skin="levelup"] .m-kb {
+  border-top: 2.5px solid var(--ink);
+}
+
+/* ---- Effects ---- */
+.fx-lu-word,
+.fx-lu-coin,
+.fx-lu-ko,
+.fx-lu-combo {
+  font: italic 900 28px/1 -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  color: #ffd400;
+  -webkit-text-stroke: 2px #121212;
+  paint-order: stroke fill;
+  text-shadow: 3px 3px 0 #121212;
+}
+
+.fx-lu-coin {
+  font-size: 18px;
+}
+
+.fx-lu-ko {
+  font-size: 64px;
+  color: #ff2e88;
+  -webkit-text-stroke: 3px #121212;
+  text-shadow: 5px 5px 0 #121212;
+}
+
+.fx-lu-combo {
+  translate: -100% -100% !important;
+  font-size: 22px;
+}
+
+.fx-lu-star {
+  width: 14px;
+  height: 14px;
+  background: var(--fx-color, #ffd400);
+  border: 2px solid #121212;
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+}
+
+.fx-lu-shard {
+  width: 10px;
+  height: 10px;
+  background: var(--fx-color, #121212);
+  clip-path: polygon(0 0, 100% 30%, 40% 100%);
+}

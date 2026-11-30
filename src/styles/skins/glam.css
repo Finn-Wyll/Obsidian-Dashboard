@@ -1,0 +1,214 @@
+/*
+ * Glam skin. One accent (hot pink), rounded system type (SF Pro Rounded on
+ * Apple devices), pill controls, glossy surfaces, pink-tinted shadows.
+ * Follows light and dark mode. Radius scale: 12 / 18 / 24px, pills for buttons.
+ */
+:root[data-skin="glam"] {
+  --font-ui: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, "Segoe UI Variable", system-ui, sans-serif;
+  --font-display: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --r-sm: 12px;
+  --r-md: 18px;
+  --r-lg: 24px;
+
+  --bg: #fff6fb;
+  --bg-sidebar: rgba(255, 227, 241, 0.82);
+  --bg-sidebar-solid: #ffe3f1;
+  --bg-elevated: #ffffff;
+  --bg-hover: rgba(230, 0, 126, 0.07);
+  --bg-active: rgba(230, 0, 126, 0.13);
+  --bg-subtle: #fff0f7;
+  --bg-callout: #ffe8f3;
+  --bg-code: #fff0f7;
+  --text: #3a0d2a;
+  --text-2: #8a4a71;
+  --text-3: #c08aaa;
+  --border: rgba(230, 0, 126, 0.13);
+  --border-strong: rgba(230, 0, 126, 0.26);
+  --accent: #e6007e;
+  --accent-text: #ffffff;
+  --accent-soft: rgba(230, 0, 126, 0.12);
+  --highlight: rgba(255, 105, 180, 0.32);
+  --link: #b0005f;
+  --link-underline: rgba(230, 0, 126, 0.45);
+  --tag-bg: #ffd1ea;
+  --tag-text: #b0005f;
+  --shadow-menu: 0 0 0 1px rgba(230, 0, 126, 0.1), 0 8px 20px rgba(230, 0, 126, 0.14), 0 22px 48px rgba(176, 0, 95, 0.14);
+  --shadow-panel: 0 0 0 1px rgba(230, 0, 126, 0.12), 0 30px 80px rgba(176, 0, 95, 0.25);
+  --scrim: rgba(80, 0, 45, 0.25);
+  --graph-node: #e58ab9;
+  --graph-node-active: #e6007e;
+  --graph-edge: rgba(230, 0, 126, 0.2);
+  --graph-label: #6b1f4f;
+  --c-note: #e6007e;
+  --c-info: #e6007e;
+  --c-tip: #c2188b;
+  --c-quote: #b0005f;
+
+  --m-bg: #fff0f7;
+  --m-cell: #ffffff;
+  --m-fill: rgba(230, 0, 126, 0.08);
+  --m-separator: rgba(230, 0, 126, 0.14);
+  --m-bar: rgba(255, 240, 247, 0.82);
+  --m-pressed: rgba(230, 0, 126, 0.1);
+  --m-grabber: rgba(230, 0, 126, 0.35);
+  --m-folder: #ff4fb0;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-skin="glam"]:not([data-theme="light"]) {
+    --bg: #1f0a17;
+    --bg-sidebar: rgba(43, 13, 32, 0.8);
+    --bg-sidebar-solid: #2b0d20;
+    --bg-elevated: #32102a;
+    --bg-hover: rgba(255, 79, 176, 0.1);
+    --bg-active: rgba(255, 79, 176, 0.18);
+    --bg-subtle: #2a0c1f;
+    --bg-callout: #361128;
+    --bg-code: #2a0c1f;
+    --text: #ffe6f3;
+    --text-2: #e0a2c4;
+    --text-3: #9a5e80;
+    --border: rgba(255, 79, 176, 0.16);
+    --border-strong: rgba(255, 79, 176, 0.3);
+    --accent: #ff4fb0;
+    --accent-text: #2a0018;
+    --accent-soft: rgba(255, 79, 176, 0.18);
+    --link: #ff9bd2;
+    --tag-bg: rgba(255, 79, 176, 0.22);
+    --tag-text: #ffb8de;
+    --graph-node: #b0567f;
+    --graph-node-active: #ff4fb0;
+    --graph-label: #ffd1ea;
+    --m-bg: #1a0813;
+    --m-cell: #2b0d20;
+    --m-bar: rgba(26, 8, 19, 0.82);
+  }
+}
+
+:root[data-skin="glam"][data-theme="dark"] {
+    --bg: #1f0a17;
+    --bg-sidebar: rgba(43, 13, 32, 0.8);
+    --bg-sidebar-solid: #2b0d20;
+    --bg-elevated: #32102a;
+    --bg-hover: rgba(255, 79, 176, 0.1);
+    --bg-active: rgba(255, 79, 176, 0.18);
+    --bg-subtle: #2a0c1f;
+    --bg-callout: #361128;
+    --bg-code: #2a0c1f;
+    --text: #ffe6f3;
+    --text-2: #e0a2c4;
+    --text-3: #9a5e80;
+    --border: rgba(255, 79, 176, 0.16);
+    --border-strong: rgba(255, 79, 176, 0.3);
+    --accent: #ff4fb0;
+    --accent-text: #2a0018;
+    --accent-soft: rgba(255, 79, 176, 0.18);
+    --link: #ff9bd2;
+    --tag-bg: rgba(255, 79, 176, 0.22);
+    --tag-text: #ffb8de;
+    --graph-node: #b0567f;
+    --graph-node-active: #ff4fb0;
+    --graph-label: #ffd1ea;
+    --m-bg: #1a0813;
+    --m-cell: #2b0d20;
+    --m-bar: rgba(26, 8, 19, 0.82);
+  }
+
+:root[data-skin="glam"] .page-title,
+:root[data-skin="glam"] .home h1,
+:root[data-skin="glam"] .picker-brand h1,
+:root[data-skin="glam"] .m-large-title {
+  font-weight: 800;
+  background: linear-gradient(100deg, var(--accent), #ff7cc2 55%, var(--accent));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+:root[data-skin="glam"] .note-editor [data-content-type="heading"] {
+  font-weight: 800;
+  color: var(--accent);
+}
+
+/* Glossy pills */
+:root[data-skin="glam"] .primary-btn,
+:root[data-skin="glam"] .m-filled-btn {
+  position: relative;
+  overflow: hidden;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ff5fb8, #e6007e 60%, #c4006b);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), inset 0 -2px 6px rgba(120, 0, 60, 0.25), 0 6px 16px rgba(230, 0, 126, 0.3);
+  font-weight: 700;
+}
+
+:root[data-skin="glam"] .secondary-btn {
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.6);
+}
+
+:root[data-skin="glam"] .tree-row,
+:root[data-skin="glam"] .nav-item,
+:root[data-skin="glam"] .menu-item {
+  border-radius: 999px;
+}
+
+:root[data-skin="glam"] .tree-row[aria-current="page"],
+:root[data-skin="glam"] .nav-item[aria-current="page"] {
+  background: linear-gradient(90deg, rgba(230, 0, 126, 0.18), rgba(230, 0, 126, 0.06));
+  color: var(--accent);
+  font-weight: 700;
+}
+
+:root[data-skin="glam"] .vault-badge,
+:root[data-skin="glam"] .m-vault-badge {
+  position: relative;
+  overflow: hidden;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ff5fb8, #e6007e);
+}
+
+:root[data-skin="glam"] .chip,
+:root[data-skin="glam"] .chip.tag {
+  border-radius: 999px;
+}
+
+:root[data-skin="glam"] .toast {
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ff5fb8, #e6007e);
+  color: #fff;
+  box-shadow: 0 10px 28px rgba(230, 0, 126, 0.35);
+}
+
+:root[data-skin="glam"] .bn-block:has(> .node-callout) {
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
+:root[data-skin="glam"] ::selection {
+  background: rgba(255, 79, 176, 0.3);
+}
+
+/* ---- Effects ---- */
+.fx-glam-sparkle {
+  width: 12px;
+  height: 12px;
+  background: var(--fx-color, #ff4fb0);
+  clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%);
+  filter: drop-shadow(0 0 3px rgba(255, 79, 176, 0.6));
+}
+
+.fx-glam-heart {
+  width: 14px;
+  height: 13px;
+  background: var(--fx-color, #ff4fb0);
+  clip-path: path("M7 13 C7 13 0 8.5 0 4 C0 1.8 1.8 0 4 0 C5.3 0 6.4 0.7 7 1.6 C7.6 0.7 8.7 0 10 0 C12.2 0 14 1.8 14 4 C14 8.5 7 13 7 13 Z");
+}
+
+.fx-glam-shine {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 40%;
+  pointer-events: none;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.7), transparent);
+}

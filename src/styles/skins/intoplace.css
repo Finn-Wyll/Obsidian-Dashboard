@@ -1,0 +1,194 @@
+/*
+ * Into Place skin. Near-black with one accent (wax orange). The full wax
+ * rainbow appears only as edges and drips, never as large fills. Thin,
+ * condensed capitals for display type. Radius scale: 4 / 8 / 12px.
+ */
+:root[data-skin="intoplace"] {
+  --wax: linear-gradient(90deg, #d63a2a, #f2832a, #f2c21b, #3d9e4a, #2f6fd0, #7d4bc9);
+  --r-sm: 4px;
+  --r-md: 8px;
+  --r-lg: 12px;
+
+  --bg: #0e0c0b;
+  --bg-sidebar: rgba(20, 17, 16, 0.86);
+  --bg-sidebar-solid: #141110;
+  --bg-elevated: #1b1716;
+  --bg-hover: rgba(242, 131, 42, 0.08);
+  --bg-active: rgba(242, 131, 42, 0.15);
+  --bg-subtle: #151211;
+  --bg-callout: #171312;
+  --bg-code: #151211;
+  --text: #efe7dc;
+  --text-2: #a99e91;
+  --text-3: #6a6058;
+  --border: rgba(239, 231, 220, 0.09);
+  --border-strong: rgba(239, 231, 220, 0.16);
+  --accent: #f2832a;
+  --accent-text: #120c08;
+  --accent-soft: rgba(242, 131, 42, 0.16);
+  --highlight: rgba(242, 194, 27, 0.3);
+  --link: #f6d9b8;
+  --link-underline: rgba(242, 131, 42, 0.6);
+  --tag-bg: rgba(242, 131, 42, 0.14);
+  --tag-text: #f6b277;
+  --shadow-menu: 0 0 0 1px rgba(239, 231, 220, 0.08), 0 18px 48px rgba(0, 0, 0, 0.6);
+  --shadow-panel: 0 0 0 1px rgba(239, 231, 220, 0.1), 0 30px 90px rgba(0, 0, 0, 0.7);
+  --scrim: rgba(0, 0, 0, 0.6);
+  --graph-node: #7a6e64;
+  --graph-node-active: #f2832a;
+  --graph-edge: rgba(239, 231, 220, 0.12);
+  --graph-label: #d8cdbf;
+  --c-note: #2f6fd0;
+  --c-info: #2f6fd0;
+  --c-tip: #3d9e4a;
+  --c-success: #3d9e4a;
+  --c-warning: #f2c21b;
+  --c-question: #f2c21b;
+  --c-danger: #d63a2a;
+  --c-failure: #d63a2a;
+  --c-bug: #d63a2a;
+  --c-example: #7d4bc9;
+  --c-quote: #f2832a;
+
+  --m-bg: #0b0908;
+  --m-cell: #171312;
+  --m-fill: rgba(239, 231, 220, 0.08);
+  --m-separator: rgba(239, 231, 220, 0.1);
+  --m-bar: rgba(14, 12, 11, 0.84);
+  --m-dim: rgba(0, 0, 0, 0.55);
+  --m-pressed: rgba(242, 131, 42, 0.12);
+  --m-grabber: rgba(239, 231, 220, 0.3);
+  --m-folder: #f2832a;
+}
+
+/* A thin band of melted wax along the top of the window. */
+:root[data-skin="intoplace"] body::after {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  z-index: 90;
+  pointer-events: none;
+  background: var(--wax);
+}
+
+:root[data-skin="intoplace"] .page-title,
+:root[data-skin="intoplace"] .home h1,
+:root[data-skin="intoplace"] .picker-brand h1,
+:root[data-skin="intoplace"] .m-large-title {
+  font-weight: 300;
+  font-stretch: condensed;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+:root[data-skin="intoplace"] .note-editor [data-content-type="heading"] {
+  font-weight: 400;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-stretch: condensed;
+}
+
+:root[data-skin="intoplace"] .sidebar-section,
+:root[data-skin="intoplace"] .inspector h3,
+:root[data-skin="intoplace"] .menu-group-label,
+:root[data-skin="intoplace"] .home h2,
+:root[data-skin="intoplace"] .m-group-label {
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  font-size: 10.5px;
+}
+
+/* Callouts and quotes carry a wax edge instead of a flat rule. */
+:root[data-skin="intoplace"] .bn-block:has(> .node-callout) {
+  box-shadow: inset 3px 0 0 var(--callout-color, var(--accent));
+}
+
+:root[data-skin="intoplace"] .note-editor [data-content-type="quote"] {
+  border-left: 3px solid transparent;
+  border-image: linear-gradient(180deg, #d63a2a, #f2832a, #f2c21b, #3d9e4a, #2f6fd0, #7d4bc9) 1;
+}
+
+:root[data-skin="intoplace"] .tree-row[aria-current="page"],
+:root[data-skin="intoplace"] .nav-item[aria-current="page"] {
+  background: rgba(242, 131, 42, 0.13);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+:root[data-skin="intoplace"] .recent-card {
+  position: relative;
+  overflow: hidden;
+}
+
+:root[data-skin="intoplace"] .recent-card::before,
+:root[data-skin="intoplace"] .m-group::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--wax);
+  opacity: 0.75;
+}
+
+:root[data-skin="intoplace"] .m-group {
+  position: relative;
+}
+
+:root[data-skin="intoplace"] .primary-btn,
+:root[data-skin="intoplace"] .m-filled-btn {
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+:root[data-skin="intoplace"] .toast {
+  background: #efe7dc;
+  color: #120c08;
+}
+
+/* ---- Effects ---- */
+.fx-ip-drip {
+  width: 6px;
+  height: 0;
+  translate: -50% 0 !important;
+  border-radius: 0 0 4px 4px;
+  background: var(--fx-color, #f2832a);
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.25);
+  opacity: 0.9;
+}
+
+.fx-ip-drip::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -5px;
+  width: 10px;
+  height: 10px;
+  translate: -50% 0;
+  border-radius: 50%;
+  background: inherit;
+}
+
+.fx-ip-piece {
+  width: 16px;
+  height: 16px;
+  background: var(--fx-color, #f2832a);
+  /* A small jigsaw tab on two sides. */
+  clip-path: polygon(0 0, 38% 0, 38% 10%, 62% 10%, 62% 0, 100% 0, 100% 38%, 90% 38%, 90% 62%, 100% 62%, 100% 100%, 0 100%);
+}
+
+.fx-ip-ring {
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  border: 3px solid transparent;
+  background: conic-gradient(#d63a2a, #f2832a, #f2c21b, #3d9e4a, #2f6fd0, #7d4bc9, #d63a2a) border-box;
+  -webkit-mask: linear-gradient(#000 0 0) padding-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}

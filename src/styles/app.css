@@ -1549,3 +1549,19 @@ table.base-table td input {
     scroll-behavior: auto !important;
   }
 }
+
+/* Skin effects layer (floating words, particles). Never takes input. */
+.fx-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.fx-layer > div {
+  position: fixed;
+  translate: -50% -50%;
+  pointer-events: none;
+  will-change: transform, opacity;
+}

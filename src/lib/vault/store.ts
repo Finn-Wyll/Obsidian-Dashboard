@@ -3,6 +3,7 @@
 import { create } from "zustand";
 import { backend, type FileEntry, type ToolStatus, type VaultInfo } from "../backend";
 import { extractLinks, extractTags, linkTextFor, resolveLink, rewriteLinks } from "./links";
+import { emitSkinEvent } from "../skins/registry";
 
 export type Note = {
   path: string;
@@ -278,6 +279,7 @@ export const useVault = create<State & Actions>((set, get) => ({
       const paths = get().files.filter((f) => f.kind === "file").map((f) => f.path);
       const notes = { ...get().notes, [path]: buildNote(path, content, mtime, paths) };
       set({ notes, backlinks: computeBacklinks(notes) });
+      emitSkinEvent("save", document.querySelector(".saved-state, .m-navbar"));
     } catch (e) {
       get().toast({ message: `Could not save ${path}: ${String(e)}`, tone: "error" });
     }
@@ -293,6 +295,7 @@ export const useVault = create<State & Actions>((set, get) => ({
     const paths = get().files.filter((f) => f.kind === "file").map((f) => f.path);
     const notes = relink({ ...get().notes, [path]: buildNote(path, content, mtime, paths) }, paths);
     set({ notes, backlinks: computeBacklinks(notes) });
+    emitSkinEvent("create", document.activeElement && document.activeElement !== document.body ? document.activeElement : null);
     return path;
   },
 
@@ -377,6 +380,10 @@ export const useVault = create<State & Actions>((set, get) => ({
 
   async trash(path) {
     const v = get().vault!;
+    const row = [...document.querySelectorAll<HTMLElement>(".tree-row[aria-current='page'], .m-swipe")].find((el) =>
+      el.textContent?.includes(path.split("/").pop()!.replace(/\.(md|base)$/i, "")),
+    );
+    emitSkinEvent("delete", row ?? null);
     let trashed: string | null = null;
     try {
       trashed = await backend.trash(v.path, path);

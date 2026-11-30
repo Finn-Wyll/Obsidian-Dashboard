@@ -1,7 +1,7 @@
 import { animate, stagger } from "animejs";
 import { create } from "zustand";
 import { paperMotion } from "./paperMotion";
-import type { CustomSkinManifest, MotionContext, MotionHook, Skin, SkinMotion } from "./types";
+import type { CustomSkinManifest, MotionContext, MotionHook, Skin, SkinEvent, SkinMotion } from "./types";
 
 export const paperSkin: Skin = {
   id: "paper",
@@ -104,5 +104,26 @@ export function play(hook: MotionHook, targets: HTMLElement | HTMLElement[] | nu
     return Promise.resolve(fn?.(targets, ctx));
   } catch {
     return Promise.resolve();
+  }
+}
+
+let lastSave = 0;
+
+/** Let the active skin react to something the user did. */
+export function emitSkinEvent(name: SkinEvent, origin?: Element | DOMRect | null) {
+  if (prefersReducedMotion()) return;
+  // Saves happen on every pause in typing; celebrate at most every few seconds.
+  if (name === "save") {
+    const now = Date.now();
+    if (now - lastSave < 4000) return;
+    lastSave = now;
+  }
+  const fn = activeSkin().motion.event;
+  if (!fn) return;
+  const rect = origin instanceof DOMRect ? origin : origin ? origin.getBoundingClientRect() : null;
+  try {
+    fn(name, rect);
+  } catch {
+    /* effects must never break the app */
   }
 }

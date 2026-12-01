@@ -15,7 +15,7 @@ struct VaultRef: Identifiable, Hashable {
 @MainActor
 final class VaultLibrary: ObservableObject {
   static let shared = VaultLibrary()
-  static let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+  nonisolated static let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
 
   // Same keys as the earlier app, so its vaults are still there after upgrading.
   private let bookmarksKey = "inkwell.folderBookmarks"

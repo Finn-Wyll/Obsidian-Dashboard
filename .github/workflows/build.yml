@@ -62,3 +62,10 @@ jobs:
           name: Inkwell-iOS
           path: out/*.ipa
           if-no-files-found: error
+      # Run it in the Simulator with a sample vault and keep screenshots.
+      - run: ios/preview.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Inkwell-iOS-screens
+          path: ios/build/screens/*.png

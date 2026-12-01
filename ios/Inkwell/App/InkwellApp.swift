@@ -107,8 +107,26 @@ struct RootView: View {
     .task {
       if let last = library.lastVault { await library.open(last) }
       tried = true
+      openFromLaunchArguments()
     }
     .onChange(of: library.current) { _, _ in nav.reset() }
+  }
+}
+
+extension RootView {
+  /// For screenshots and testing: `-InkwellTab pages|tasks|search` and
+  /// `-InkwellOpen <page path>` (or `graph`) choose where the app starts.
+  fileprivate func openFromLaunchArguments() {
+    let defaults = UserDefaults.standard
+    switch defaults.string(forKey: "InkwellTab") {
+    case "pages": nav.tab = .pages
+    case "tasks": nav.tab = .tasks
+    case "search": nav.tab = .search
+    default: break
+    }
+    if let open = defaults.string(forKey: "InkwellOpen") {
+      nav.push(open == "graph" ? .graph : .page(open))
+    }
   }
 }
 

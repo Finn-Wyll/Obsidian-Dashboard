@@ -9,9 +9,11 @@ import { CommandPalette } from "./components/CommandPalette";
 import { GraphView } from "./components/GraphView";
 import { Home } from "./components/Home";
 import { Inspector } from "./components/Inspector";
-import { ExportMenu } from "./components/ExportMenu";
+import { ExportMenu, printPage } from "./components/ExportMenu";
 import { MoveDialog } from "./components/MoveDialog";
+import { HistoryDialog } from "./components/HistoryDialog";
 import { TasksView } from "./components/TasksView";
+import { PageStats, toggleFocus, useFocusMode } from "./components/PageStats";
 import { openFind } from "./components/FindBar";
 import { openDailyNote } from "./lib/vault/daily";
 import { bookmarkedPaths, toggleBookmark, useBookmarks } from "./lib/vault/bookmarks";
@@ -156,6 +158,7 @@ function Workspace() {
         {view.kind === "note" ? <NotePage key={view.id ?? view.path} path={view.path} /> : view.kind === "tasks" ? <TasksView /> : <Home />}
       </div>
       {view.kind === "note" && inspector && /\.md$/i.test(view.path) && <Inspector path={view.path} />}
+      {view.kind === "note" && /\.md$/i.test(view.path) && <PageStats path={view.path} />}
     </div>
   );
 }
@@ -165,6 +168,7 @@ export default function App() {
   const palette = useVault((s) => s.paletteOpen);
   const settings = useVault((s) => s.settingsOpen);
   const [sidebar, setSidebar] = useState(true);
+  const focus = useFocusMode((f) => f.on);
   const [mobile, setMobile] = useState(wantsMobileUI);
   useEffect(() => {
     const mq = window.matchMedia("(max-width: 700px)");
@@ -175,6 +179,17 @@ export default function App() {
   useEffect(() => {
     document.documentElement.classList.toggle("mobile", mobile);
   }, [mobile]);
+
+  // Esc leaves focus mode (when nothing else wants Esc).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || !useFocusMode.getState().on) return;
+      if (document.querySelector(".dialog, .menu, .bn-suggestion-menu, .find-bar")) return;
+      useFocusMode.setState({ on: false });
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   // Menu-bar actions and the Quick note panel (Mac).
   useEffect(() => {
@@ -205,7 +220,10 @@ export default function App() {
       if (!mod || !useVault.getState().vault) return;
       const s = useVault.getState();
       const k = e.key.toLowerCase();
-      if (k === "k" || k === "o" || k === "p") {
+      if (k === "p" && s.view.kind === "note") {
+        e.preventDefault();
+        void printPage();
+      } else if (k === "k" || k === "o" || k === "p") {
         // ⌘K inside selected text is "add link" in the editor; leave that alone.
         const sel = window.getSelection();
         if (k === "k" && sel && !sel.isCollapsed && (e.target as HTMLElement).closest?.(".bn-editor")) return;
@@ -214,6 +232,9 @@ export default function App() {
       } else if (k === "n") {
         e.preventDefault();
         void s.createNote(currentFolder(s.view.kind === "note" ? s.view.path : undefined), "Untitled").then((p) => s.navigate({ kind: "note", path: p }));
+      } else if (k === "f" && e.shiftKey) {
+        e.preventDefault();
+        toggleFocus();
       } else if (k === "f" && !e.shiftKey && s.view.kind === "note") {
         e.preventDefault();
         openFind();
@@ -259,7 +280,7 @@ export default function App() {
     <>
       <SkinController />
       {vault ? (
-        <div className="shell" data-sidebar={sidebar ? "shown" : "hidden"}>
+        <div className="shell" data-sidebar={sidebar ? "shown" : "hidden"} data-focus={focus}>
           {sidebar ? <Sidebar onHide={() => setSidebar(false)} /> : <div />}
           <main className="main">
             <Toolbar sidebar={sidebar} toggleSidebar={() => setSidebar(true)} />
@@ -272,6 +293,7 @@ export default function App() {
       {palette && <CommandPalette />}
       {settings && <Settings />}
       <MoveDialog />
+      <HistoryDialog />
       <Toasts />
     </>
   );

@@ -108,3 +108,9 @@ pub fn capture_saved(app: AppHandle, path: String) {
         let _ = w.emit("capture-saved", path);
     }
 }
+
+/// Print the page, which includes Save as PDF in the macOS print dialog.
+#[tauri::command]
+pub fn print_page(window: tauri::WebviewWindow) -> Result<(), String> {
+    window.print().map_err(|e| e.to_string())
+}

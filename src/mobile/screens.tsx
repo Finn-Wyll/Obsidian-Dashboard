@@ -45,6 +45,7 @@ import { EXPORT_ICONS } from "../components/ExportMenu";
 import { MoveList } from "../components/MoveDialog";
 import { headingsOf, Outline } from "../components/Outline";
 import { openFind } from "../components/FindBar";
+import { HistoryPanel } from "../components/HistoryDialog";
 import { TasksView, useDueCount } from "../components/TasksView";
 import { bookmarkedPaths, isBookmarked, toggleBookmark, useBookmarks } from "../lib/vault/bookmarks";
 import { captureLines } from "../lib/vault/capture";
@@ -353,6 +354,7 @@ export function PageScreen({ path, backLabel }: { path: string; backLabel: strin
   const [info, setInfo] = useState(false);
   const [more, setMore] = useState(false);
   const [renaming, setRenaming] = useState(false);
+  const [history, setHistory] = useState(false);
   const title = path.split("/").pop()!.replace(/\.(md|base)$/i, "");
   const scrollRef = useRef<HTMLDivElement>(null);
   return (
@@ -379,12 +381,21 @@ export function PageScreen({ path, backLabel }: { path: string; backLabel: strin
       <KeyboardToolbar editor={editor} />
       {info && <InfoSheet path={path} onClose={() => setInfo(false)} />}
       {renaming && <RenameSheet path={path} onClose={() => setRenaming(false)} />}
+      {history && (
+        <Sheet title="Page history" onClose={() => setHistory(false)} detents={["large"]} initial="large">
+          <HistoryPanel path={path} onDone={() => setHistory(false)} mobile />
+        </Sheet>
+      )}
       {more && (
         <Sheet title={title} onClose={() => setMore(false)} detents={["medium"]}>
           <div className="m-group">
             <button className="m-cell" onClick={() => (setMore(false), setRenaming(true))}>
               <span className="m-cell-icon"><PencilSimple size={21} /></span>
               <span className="m-cell-title">Rename</span>
+            </button>
+            <button className="m-cell" onClick={() => (setMore(false), setHistory(true))}>
+              <span className="m-cell-icon"><ClockCounterClockwise size={21} /></span>
+              <span className="m-cell-title">Page history</span>
             </button>
             <button className="m-cell" onClick={() => (setMore(false), openFind())}>
               <span className="m-cell-icon"><MagnifyingGlass size={21} /></span>

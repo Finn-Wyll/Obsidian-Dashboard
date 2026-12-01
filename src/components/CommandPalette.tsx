@@ -1,9 +1,11 @@
-import { BookmarkSimple, CalendarDot, CheckCircle, Hash, DownloadSimple, FolderSimpleDashed, Stamp } from "@phosphor-icons/react";
+import { BookmarkSimple, CalendarDot, CheckCircle, ClockCounterClockwise, CornersOut, FilePdf, Hash, DownloadSimple, FolderSimpleDashed, Stamp } from "@phosphor-icons/react";
 import { isBookmarked, toggleBookmark } from "../lib/vault/bookmarks";
 import { newPageFromTemplate, openDailyNote, templateName, templatesNow } from "../lib/vault/daily";
 import { EXPORTS, exportNote, importFiles, pickImport } from "../lib/exchange/io";
 import { currentFolder } from "../lib/prefs";
-import { EXPORT_ICONS } from "./ExportMenu";
+import { EXPORT_ICONS, printPage } from "./ExportMenu";
+import { openHistory } from "./HistoryDialog";
+import { toggleFocus } from "./PageStats";
 import { Database, FilePlus, FileText, Graph, MagnifyingGlass } from "@phosphor-icons/react";
 import { useLayoutEffect, useMemo, useRef, useState, type JSX } from "react";
 import { splitFrontmatter } from "../lib/markdown/note";
@@ -123,6 +125,7 @@ export function CommandPalette() {
     const here = currentFolder(s.view.kind === "note" ? s.view.path : undefined);
     const commands: Result[] = [
       { key: "today", title: "Open today’s note", sub: "⌘D", icon: <CalendarDot size={18} />, run: () => void openDailyNote() },
+      { key: "focus", title: "Focus mode", sub: "⌘⇧F", icon: <CornersOut size={18} />, run: toggleFocus },
       { key: "tasks", title: "Open tasks", sub: "⌘T", icon: <CheckCircle size={18} />, run: () => s.navigate({ kind: "tasks" }) },
       ...templatesNow().map((t) => ({
         key: `tpl-${t}`,
@@ -144,6 +147,8 @@ export function CommandPalette() {
     if (s.view.kind === "note") {
       const path = s.view.path;
       commands.push({ key: "move", title: "Move page to…", sub: "⌘⇧M", icon: <FolderSimpleDashed size={18} />, run: () => s.set({ moving: path }) });
+      commands.push({ key: "history", title: "Page history…", icon: <ClockCounterClockwise size={18} />, run: () => openHistory(path) });
+      commands.push({ key: "print", title: "Print or save page as PDF", sub: "⌘P", icon: <FilePdf size={18} />, run: () => void printPage() });
       commands.push({
         key: "bookmark",
         title: isBookmarked(path) ? "Remove bookmark" : "Bookmark this page",

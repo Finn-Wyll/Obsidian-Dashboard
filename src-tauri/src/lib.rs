@@ -726,6 +726,8 @@ pub fn run() {
             write_config,
             #[cfg(desktop)]
             capture::capture_saved,
+            #[cfg(desktop)]
+            capture::print_page,
             watch_vault,
             tool_status,
             obsidian_cli,

@@ -1,23 +1,20 @@
-import { currentFolder, prefs } from "./lib/prefs";
+import { prefs } from "./lib/prefs";
 import { ArrowSquareOut, BookmarkSimple, CaretLeft, CaretRight, SidebarSimple, SquareHalf } from "@phosphor-icons/react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { isTauri } from "./lib/backend";
-import { activeSkin, prefersReducedMotion, useSkin, allSkins, play, useEffectiveScheme } from "./lib/skins/registry";
+import { activeSkin, prefersReducedMotion, useSkin, allSkins, useEffectiveScheme } from "./lib/skins/registry";
 import { loadCustomSkins } from "./lib/skins/custom";
 import { rememberedVault, useVault } from "./lib/vault/store";
 import { CommandPalette } from "./components/CommandPalette";
-import { GraphView } from "./components/GraphView";
-import { Home } from "./components/Home";
-import { Inspector } from "./components/Inspector";
-import { ExportMenu, printPage } from "./components/ExportMenu";
+import { ExportMenu } from "./components/ExportMenu";
 import { MoveDialog } from "./components/MoveDialog";
+import { Workspace } from "./components/Panes";
+import { commandForKey, runCommand, useSidebar } from "./lib/commands";
 import { HistoryDialog } from "./components/HistoryDialog";
-import { TasksView } from "./components/TasksView";
-import { PageStats, toggleFocus, useFocusMode } from "./components/PageStats";
-import { openFind } from "./components/FindBar";
+import { useFocusMode } from "./components/PageStats";
 import { openDailyNote } from "./lib/vault/daily";
 import { bookmarkedPaths, toggleBookmark, useBookmarks } from "./lib/vault/bookmarks";
-import { NotePage, saveState } from "./components/NotePage";
+import { saveState } from "./components/NotePage";
 import { Settings } from "./components/Settings";
 import { Sidebar } from "./components/Sidebar";
 import { Toasts } from "./components/ui/Toasts";
@@ -141,33 +138,12 @@ function Toolbar({ sidebar, toggleSidebar }: { sidebar: boolean; toggleSidebar: 
   );
 }
 
-function Workspace() {
-  const view = useVault((s) => s.view);
-  const inspector = useVault((s) => s.inspectorOpen);
-  const ref = useRef<HTMLDivElement>(null);
-  const key = view.kind === "note" ? (view.id ?? view.path) : view.kind;
-  useLayoutEffect(() => {
-    ref.current?.scrollTo({ top: 0 });
-    if (view.kind !== "note") void play("pageIn", ref.current?.firstElementChild as HTMLElement);
-  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  if (view.kind === "graph") return <GraphView />;
-  return (
-    <div className="workspace" style={view.kind === "note" && inspector ? undefined : { gridTemplateColumns: "minmax(0,1fr)" }}>
-      <div className="scroller" ref={ref}>
-        {view.kind === "note" ? <NotePage key={view.id ?? view.path} path={view.path} /> : view.kind === "tasks" ? <TasksView /> : <Home />}
-      </div>
-      {view.kind === "note" && inspector && /\.md$/i.test(view.path) && <Inspector path={view.path} />}
-      {view.kind === "note" && /\.md$/i.test(view.path) && <PageStats path={view.path} />}
-    </div>
-  );
-}
-
 export default function App() {
   const vault = useVault((s) => s.vault);
   const palette = useVault((s) => s.paletteOpen);
   const settings = useVault((s) => s.settingsOpen);
-  const [sidebar, setSidebar] = useState(true);
+  const sidebar = useSidebar((x) => x.shown);
+  const setSidebar = (v: boolean) => useSidebar.setState({ shown: v });
   const focus = useFocusMode((f) => f.on);
   const [mobile, setMobile] = useState(wantsMobileUI);
   useEffect(() => {
@@ -199,6 +175,8 @@ export default function App() {
       offs.push(await listen("open-today", () => useVault.getState().vault && void openDailyNote()));
       offs.push(await listen("open-tasks", () => useVault.getState().vault && useVault.getState().navigate({ kind: "tasks" })));
       offs.push(await listen("capture-saved", () => useVault.getState().vault && void useVault.getState().rescan()));
+      // The menu bar's items (File, Edit, View, Window).
+      offs.push(await listen<string>("menu", (e) => void runCommand(e.payload)));
     });
     return () => offs.forEach((f) => f());
   }, []);
@@ -216,53 +194,12 @@ export default function App() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const mod = e.metaKey || e.ctrlKey;
-      if (!mod || !useVault.getState().vault) return;
-      const s = useVault.getState();
-      const k = e.key.toLowerCase();
-      if (k === "p" && s.view.kind === "note") {
-        e.preventDefault();
-        void printPage();
-      } else if (k === "k" || k === "o" || k === "p") {
-        // ⌘K inside selected text is "add link" in the editor; leave that alone.
-        const sel = window.getSelection();
-        if (k === "k" && sel && !sel.isCollapsed && (e.target as HTMLElement).closest?.(".bn-editor")) return;
-        e.preventDefault();
-        s.set({ paletteOpen: !s.paletteOpen });
-      } else if (k === "n") {
-        e.preventDefault();
-        void s.createNote(currentFolder(s.view.kind === "note" ? s.view.path : undefined), "Untitled").then((p) => s.navigate({ kind: "note", path: p }));
-      } else if (k === "f" && e.shiftKey) {
-        e.preventDefault();
-        toggleFocus();
-      } else if (k === "f" && !e.shiftKey && s.view.kind === "note") {
-        e.preventDefault();
-        openFind();
-      } else if (k === "t" && !e.shiftKey) {
-        e.preventDefault();
-        s.navigate({ kind: "tasks" });
-      } else if (k === "d" && !e.shiftKey) {
-        e.preventDefault();
-        void openDailyNote();
-      } else if (k === "m" && e.shiftKey) {
-        e.preventDefault();
-        if (s.view.kind === "note") s.set({ moving: s.view.path });
-      } else if (k === "g") {
-        e.preventDefault();
-        s.navigate({ kind: "graph" });
-      } else if (k === "\\") {
-        e.preventDefault();
-        setSidebar((v) => !v);
-      } else if (k === "[") {
-        e.preventDefault();
-        s.back();
-      } else if (k === "]") {
-        e.preventDefault();
-        s.forward();
-      } else if (k === ",") {
-        e.preventDefault();
-        s.set({ settingsOpen: true });
-      }
+      const id = commandForKey(e);
+      if (!id) return;
+      // ⌘K inside selected text is "add link" in the editor; leave that alone.
+      const sel = window.getSelection();
+      if (id === "palette" && e.key.toLowerCase() === "k" && sel && !sel.isCollapsed && (e.target as HTMLElement).closest?.(".bn-editor")) return;
+      if (runCommand(id)) e.preventDefault();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);

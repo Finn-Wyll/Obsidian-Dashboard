@@ -10,7 +10,7 @@ import {
 import { createReactBlockSpec, createReactInlineContentSpec } from "@blocknote/react";
 import { CaretRight, File, FileText, Function as FunctionIcon, Code, EyeSlash } from "@phosphor-icons/react";
 import { useState } from "react";
-import { useVault } from "../../lib/vault/store";
+import { modeFor, useVault } from "../../lib/vault/store";
 import { resolveLink } from "../../lib/vault/links";
 import { calloutDef, CALLOUTS } from "./callouts";
 import { EmbedView } from "./EmbedView";
@@ -192,9 +192,9 @@ function WikiLinkView({ target, alias }: { target: string; alias: string }) {
       data-resolved={resolved ? "true" : "false"}
       title={resolved ? resolved : `${target} (not created yet; click to create)`}
       onMouseDown={(e) => {
-        if (e.button !== 0) return;
+        if (e.button !== 0 && e.button !== 1) return;
         e.preventDefault();
-        void useVault.getState().openLink(target, from);
+        void useVault.getState().openLink(target, from, { mode: modeFor(e) });
       }}
     >
       <File size={15} weight="regular" className="wikilink-icon" />

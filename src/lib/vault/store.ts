@@ -29,6 +29,30 @@ export type View =
 
 let viewId = 1;
 
+/** Note views carry an id so the editor survives renames; new views get a fresh one. */
+export function withId(view: View): View {
+  return view.kind === "note" && view.id === undefined ? { ...view, id: viewId++ } : view;
+}
+
+/** Where to open something: this tab, a new tab, or the other side of a split. */
+export type OpenMode = "here" | "tab" | "side";
+let opener: ((view: View, mode: OpenMode) => void) | null = null;
+/** The tabs module registers how to open in a new tab or split. */
+export function setOpener(fn: typeof opener) {
+  opener = fn;
+}
+/** Opens a view in this tab, a new tab or the split (desktop). */
+export function openView(view: View, mode: OpenMode = "here") {
+  if (mode !== "here" && opener) opener(view, mode);
+  else useVault.getState().navigate(view);
+}
+/** ⌘-click opens in a new tab; ⌘⌥-click opens to the side. */
+export function modeFor(e: { metaKey?: boolean; ctrlKey?: boolean; altKey?: boolean; button?: number }): OpenMode {
+  if (e.button === 1) return "tab";
+  if (e.metaKey || e.ctrlKey) return e.altKey ? "side" : "tab";
+  return "here";
+}
+
 export type Toast = { id: number; message: string; action?: { label: string; run: () => void }; tone?: "error" };
 
 type State = {
@@ -61,7 +85,7 @@ type Actions = {
   navigate(view: View, opts?: { replace?: boolean }): void;
   back(): void;
   forward(): void;
-  openLink(target: string, from: string, opts?: { create?: boolean }): Promise<void>;
+  openLink(target: string, from: string, opts?: { create?: boolean; mode?: OpenMode }): Promise<void>;
   saveNote(path: string, content: string): Promise<void>;
   createNote(folder?: string, name?: string, content?: string): Promise<string>;
   createFolder(parent?: string, name?: string): Promise<string>;
@@ -288,7 +312,7 @@ export const useVault = create<State & Actions>((set, get) => ({
     const current = history[historyIndex];
     const samePath = !("path" in view) || (current as { path?: string }).path === view.path;
     if (current.kind === view.kind && samePath) return;
-    if (view.kind === "note" && view.id === undefined) view = { ...view, id: viewId++ };
+    view = withId(view);
     if (opts?.replace) {
       const h = [...history];
       h[historyIndex] = view;
@@ -318,7 +342,7 @@ export const useVault = create<State & Actions>((set, get) => ({
     const paths = get().files.filter((f) => f.kind === "file").map((f) => f.path);
     const resolved = resolveLink(target, from, paths);
     if (resolved) {
-      if (isNotePath(resolved)) get().navigate({ kind: "note", path: resolved });
+      if (isNotePath(resolved)) openView({ kind: "note", path: resolved }, opts?.mode);
       else void get().openInObsidian(resolved);
       return;
     }
@@ -328,7 +352,7 @@ export const useVault = create<State & Actions>((set, get) => ({
     const folder = clean.includes("/") ? clean.slice(0, clean.lastIndexOf("/")) : "";
     const name = clean.split("/").pop() || "Untitled";
     const path = await get().createNote(folder, name);
-    get().navigate({ kind: "note", path });
+    openView({ kind: "note", path }, opts?.mode);
   },
 
   async saveNote(path, content) {

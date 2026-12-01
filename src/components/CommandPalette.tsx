@@ -4,12 +4,13 @@ import { newPageFromTemplate, openDailyNote, templateName, templatesNow } from "
 import { EXPORTS, exportNote, importFiles, pickImport } from "../lib/exchange/io";
 import { currentFolder } from "../lib/prefs";
 import { EXPORT_ICONS, printPage } from "./ExportMenu";
+import { openFromEvent } from "../lib/vault/tabs";
 import { openHistory } from "./HistoryDialog";
 import { toggleFocus } from "./PageStats";
 import { Database, FilePlus, FileText, Graph, MagnifyingGlass } from "@phosphor-icons/react";
 import { useLayoutEffect, useMemo, useRef, useState, type JSX } from "react";
 import { splitFrontmatter } from "../lib/markdown/note";
-import { useVault } from "../lib/vault/store";
+import { type View, useVault } from "../lib/vault/store";
 import { play } from "../lib/skins/registry";
 import { Dialog } from "./ui/Dialog";
 
@@ -22,6 +23,8 @@ type Result = {
   run: () => void;
   /** Fills the search box instead of closing (picking a tag). */
   refine?: string;
+  /** A page result: ⌘↵ opens it in a new tab, ⌥⌘↵ to the side. */
+  view?: View;
 };
 
 let pendingQuery = "";
@@ -71,6 +74,7 @@ export function CommandPalette() {
             sub: n.path.includes("/") ? n.path.slice(0, n.path.lastIndexOf("/")) : undefined,
             icon: <FileText size={18} />,
             run: () => s.navigate({ kind: "note", path: n.path }),
+            view: { kind: "note", path: n.path } as View,
           }));
       }
       return [...counts.entries()]
@@ -107,6 +111,7 @@ export function CommandPalette() {
       snippet: snip,
       icon: /\.base$/i.test(n.path) ? <Database size={18} /> : <FileText size={18} />,
       run: () => s.navigate({ kind: "note", path: n.path }),
+      view: { kind: "note", path: n.path } as View,
     }));
     if (query && !scored.some((x) => x.name.toLowerCase() === query)) {
       out.push({
@@ -126,7 +131,7 @@ export function CommandPalette() {
     const commands: Result[] = [
       { key: "today", title: "Open today’s note", sub: "⌘D", icon: <CalendarDot size={18} />, run: () => void openDailyNote() },
       { key: "focus", title: "Focus mode", sub: "⌘⇧F", icon: <CornersOut size={18} />, run: toggleFocus },
-      { key: "tasks", title: "Open tasks", sub: "⌘T", icon: <CheckCircle size={18} />, run: () => s.navigate({ kind: "tasks" }) },
+      { key: "tasks", title: "Open tasks", sub: "⌘L", icon: <CheckCircle size={18} />, run: () => s.navigate({ kind: "tasks" }) },
       ...templatesNow().map((t) => ({
         key: `tpl-${t}`,
         title: `New page from template “${templateName(t)}”`,
@@ -175,10 +180,11 @@ export function CommandPalette() {
     listRef.current?.querySelector('[data-selected="true"]')?.scrollIntoView({ block: "nearest" });
   }, [sel]);
 
-  const choose = (r: Result | undefined) => {
+  const choose = (r: Result | undefined, e?: { metaKey?: boolean; ctrlKey?: boolean; altKey?: boolean }) => {
     if (!r) return;
     if (r.refine !== undefined) return setQ(r.refine);
     close();
+    if (r.view && e && (e.metaKey || e.ctrlKey)) return openFromEvent(r.view, e);
     r.run();
   };
 
@@ -194,7 +200,7 @@ export function CommandPalette() {
           onKeyDown={(e) => {
             if (e.key === "ArrowDown") (e.preventDefault(), setSel((i) => Math.min(results.length - 1, i + 1)));
             if (e.key === "ArrowUp") (e.preventDefault(), setSel((i) => Math.max(0, i - 1)));
-            if (e.key === "Enter") (e.preventDefault(), choose(results[sel]));
+            if (e.key === "Enter") (e.preventDefault(), choose(results[sel], e));
           }}
           aria-label="Search pages"
         />
@@ -202,7 +208,7 @@ export function CommandPalette() {
       <div className="palette-results" ref={listRef} role="listbox">
         {!q && <div className="menu-group-label">Recent</div>}
         {results.map((r, i) => (
-          <button key={r.key} className="menu-item" data-selected={i === sel} onMouseMove={() => setSel(i)} onClick={() => choose(r)} role="option" aria-selected={i === sel}>
+          <button key={r.key} className="menu-item" data-selected={i === sel} onMouseMove={() => setSel(i)} onClick={(e) => choose(r, e)} role="option" aria-selected={i === sel}>
             <span className="icon">{r.icon}</span>
             <span className="title">
               {r.title}

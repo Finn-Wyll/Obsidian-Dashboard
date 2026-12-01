@@ -9,6 +9,8 @@
 
 #[cfg(desktop)]
 mod capture;
+#[cfg(desktop)]
+mod menu;
 
 use serde::Serialize;
 use std::{
@@ -690,11 +692,18 @@ fn now_ms() -> u64 {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    // The menu bar only exists on desktop.
+    #[cfg(desktop)]
+    let builder = builder
+        .menu(|app| menu::build(app))
+        .on_menu_event(|app, e| menu::handle(app, e.id().as_ref()));
+    builder
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_folder_access::init())
         .manage(WatchState::default())
+
         .manage(Tools::default())
         .setup(|app| {
             #[cfg(target_os = "macos")]

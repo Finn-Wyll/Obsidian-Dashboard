@@ -1,4 +1,6 @@
 import {
+  Browsers,
+  Columns,
   CheckCircle,
   BookmarkSimple,
   ClockCounterClockwise,
@@ -35,6 +37,7 @@ import { newPageFromTemplate, openDailyNote, templateName, templatesNow } from "
 import { EXPORTS, exportNote, importFiles, pickImport } from "../lib/exchange/io";
 import { EXPORT_ICONS } from "./ExportMenu";
 import { useDueCount } from "./TasksView";
+import { newTab, openFromEvent, openSplit } from "../lib/vault/tabs";
 import { useVault } from "../lib/vault/store";
 import { play } from "../lib/skins/registry";
 import { Popover } from "./ui/Popover";
@@ -146,11 +149,11 @@ function Row({
     wasOpen.current = open;
   }, [open]);
 
-  const activate = () => {
+  const activate = (e?: { metaKey?: boolean; ctrlKey?: boolean; altKey?: boolean; button?: number }) => {
     const s = useVault.getState();
     if (node.kind === "folder") s.toggleFolder(node.path);
     else if (/\.canvas$/i.test(node.path)) void s.openInObsidian(node.path);
-    else s.navigate({ kind: "note", path: node.path });
+    else openFromEvent({ kind: "note", path: node.path }, e ?? {});
   };
 
   const icon =
@@ -183,9 +186,10 @@ function Row({
         onDragEnd={endDrag}
         onDragOver={(e) => dragOver(e, node)}
         onDrop={(e) => dropOn(e, node)}
-        onClick={activate}
+        onClick={(e) => activate(e)}
+        onAuxClick={(e) => e.button === 1 && node.kind === "file" && (e.preventDefault(), activate(e))}
         onKeyDown={(e) => {
-          if (e.key === "Enter") activate();
+          if (e.key === "Enter") activate(e);
           if (e.key === "ArrowRight" && node.kind === "folder") useVault.getState().toggleFolder(node.path, true);
           if (e.key === "ArrowLeft" && node.kind === "folder") useVault.getState().toggleFolder(node.path, false);
         }}
@@ -344,7 +348,7 @@ export function Sidebar({ onHide }: { onHide: () => void }) {
         <CalendarDot size={16} /> Today <kbd>⌘D</kbd>
       </button>
       <button className="nav-item" aria-current={view.kind === "tasks" ? "page" : undefined} onClick={() => useVault.getState().navigate({ kind: "tasks" })}>
-        <CheckCircle size={16} /> Tasks {due > 0 ? <span className="nav-badge">{due}</span> : <kbd>⌘T</kbd>}
+        <CheckCircle size={16} /> Tasks {due > 0 ? <span className="nav-badge">{due}</span> : <kbd>⌘L</kbd>}
       </button>
       <button className="nav-item" onClick={() => void newPage()}>
         <NotePencil size={16} /> New page <kbd>⌘N</kbd>
@@ -438,6 +442,21 @@ export function Sidebar({ onHide }: { onHide: () => void }) {
             {menu.node && (
               <>
                 {menu.node.kind === "folder" && <div className="menu-sep" />}
+                {menu.node.kind === "file" && /\.(md|base)$/i.test(menu.node.path) && (
+                  <>
+                    <button className="menu-item" onClick={() => (setMenu(null), newTab({ kind: "note", path: menu.node!.path }))}>
+                      <span className="icon"><Browsers size={17} /></span>
+                      <span className="title">Open in new tab</span>
+                      <span className="hint">⌘ click</span>
+                    </button>
+                    <button className="menu-item" onClick={() => (setMenu(null), openSplit({ kind: "note", path: menu.node!.path }))}>
+                      <span className="icon"><Columns size={17} /></span>
+                      <span className="title">Open to the side</span>
+                      <span className="hint">⌥⌘ click</span>
+                    </button>
+                    <div className="menu-sep" />
+                  </>
+                )}
                 <button className="menu-item" onClick={() => (setRenaming(menu.node!.path), setMenu(null))}>
                   <span className="icon"><PencilSimple size={17} /></span>
                   <span className="title">Rename</span>
@@ -530,8 +549,9 @@ function QuickLists() {
       /* ignore */
     }
   };
-  const go = (p: string) => {
+  const go = (p: string, e?: React.MouseEvent | React.KeyboardEvent) => {
     const s = useVault.getState();
+    if (exists.get(p) !== "folder" && e && ("button" in e ? e.button === 1 || e.metaKey || e.ctrlKey : e.metaKey)) return openFromEvent({ kind: "note", path: p }, e as React.MouseEvent);
     if (exists.get(p) === "folder") {
       // Reveal the folder in the tree.
       const parts = p.split("/");
@@ -545,8 +565,9 @@ function QuickLists() {
       role="button"
       tabIndex={0}
       aria-current={view.kind === "note" && view.path === p ? "page" : undefined}
-      onClick={() => go(p)}
-      onKeyDown={(e) => e.key === "Enter" && go(p)}
+      onClick={(e) => go(p, e)}
+      onAuxClick={(e) => e.button === 1 && go(p, e)}
+      onKeyDown={(e) => e.key === "Enter" && go(p, e)}
       title={p}
     >
       <span className="icon">{icon}</span>

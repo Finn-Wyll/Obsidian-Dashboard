@@ -1,6 +1,7 @@
 import { Graph, NotePencil } from "@phosphor-icons/react";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { splitFrontmatter } from "../lib/markdown/note";
+import { openFromEvent } from "../lib/vault/tabs";
 import { useVault } from "../lib/vault/store";
 import { play } from "../lib/skins/registry";
 
@@ -73,7 +74,12 @@ export function Home() {
       ) : (
         <div className="recent-grid" ref={grid}>
           {recent.map((n) => (
-            <button key={n.path} className="recent-card" onClick={() => useVault.getState().navigate({ kind: "note", path: n.path })}>
+            <button
+              key={n.path}
+              className="recent-card"
+              onClick={(e) => openFromEvent({ kind: "note", path: n.path }, e)}
+              onAuxClick={(e) => e.button === 1 && openFromEvent({ kind: "note", path: n.path }, e)}
+            >
               <span className="t">{n.path.split("/").pop()!.replace(/\.(md|base)$/i, "")}</span>
               <span className="s">{/\.base$/i.test(n.path) ? "Database view" : preview(n.content) || "Empty page"}</span>
               <span className="d">{ago(n.mtime)}</span>

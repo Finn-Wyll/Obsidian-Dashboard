@@ -1,7 +1,8 @@
 import { ArrowsOutSimple, FileText, LinkBreak } from "@phosphor-icons/react";
 import { useMemo, useState } from "react";
 import { splitFrontmatter } from "../lib/markdown/note";
-import { useVault } from "../lib/vault/store";
+import { modeFor, useVault } from "../lib/vault/store";
+import { openFromEvent } from "../lib/vault/tabs";
 import { GraphCanvas } from "./GraphCanvas";
 import { headingsOf, Outline } from "./Outline";
 import { openTag } from "./CommandPalette";
@@ -66,7 +67,7 @@ export function Inspector({ path }: { path: string }) {
       <h3>Backlinks {backlinks.length > 0 && <span>{backlinks.length}</span>}</h3>
       {backlinks.length === 0 && <div className="muted">No other pages link here yet.</div>}
       {backlinks.map((b) => (
-        <button key={b} className="link-row" onClick={() => navigate({ kind: "note", path: b })}>
+        <button key={b} className="link-row" onClick={(e) => openFromEvent({ kind: "note", path: b }, e)} onAuxClick={(e) => openFromEvent({ kind: "note", path: b }, e)}>
           <span className="t">
             <FileText size={14} /> {b.split("/").pop()!.replace(/\.md$/i, "")}
           </span>
@@ -80,7 +81,7 @@ export function Inspector({ path }: { path: string }) {
         <button
           key={l.resolved ?? l.target}
           className="link-row"
-          onClick={() => void useVault.getState().openLink(l.target, path)}
+          onClick={(e) => void useVault.getState().openLink(l.target, path, { mode: modeFor(e) })}
           title={l.resolved ? l.resolved : "Not created yet; click to create"}
         >
           <span className="t" style={l.resolved ? undefined : { color: "var(--unresolved)" }}>

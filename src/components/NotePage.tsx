@@ -18,7 +18,18 @@ function compose(frontmatterRaw: string, body: string) {
   return frontmatterRaw.trim() ? `---\n${frontmatterRaw.replace(/\n$/, "")}\n---\n${body}` : body;
 }
 
-export function NotePage({ path, mobile = false, editorOut }: { path: string; mobile?: boolean; editorOut?: (e: Editor | null) => void }) {
+export function NotePage({
+  path,
+  mobile = false,
+  editorOut,
+  active = true,
+}: {
+  path: string;
+  mobile?: boolean;
+  editorOut?: (e: Editor | null) => void;
+  /** In a split, only the side being edited listens for ⌘F. */
+  active?: boolean;
+}) {
   const note = useVault((s) => s.notes[path]);
   const external = useVault((s) => s.externalVersion[path] ?? 0);
   const pageRef = useRef<HTMLDivElement>(null);
@@ -97,7 +108,7 @@ export function NotePage({ path, mobile = false, editorOut }: { path: string; mo
 
   return (
     <div className="page" ref={pageRef}>
-      <FindBar root={pageRef} />
+      {active && <FindBar root={pageRef} />}
       <Title path={path} onEnter={() => editorRef.current?.focus()} />
       <div className="page-meta">
         {parsed.frontmatterInvalid ? (

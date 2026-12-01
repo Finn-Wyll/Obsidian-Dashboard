@@ -1,4 +1,6 @@
 import {
+  CalendarDot,
+  Stamp,
   DownloadSimple,
   FolderSimpleDashed,
   ArrowSquareOut,
@@ -37,6 +39,7 @@ import { useVaultDeck } from "../components/dashboard/Dashboard";
 import { EXPORTS, exportNote, importFiles, pickImport } from "../lib/exchange/io";
 import { EXPORT_ICONS } from "../components/ExportMenu";
 import { MoveList } from "../components/MoveDialog";
+import { newPageFromTemplate, openDailyNote, templateName, templatesNow } from "../lib/vault/daily";
 
 const VISIBLE = /\.(md|base)$/i;
 
@@ -138,9 +141,14 @@ export function BrowseScreen({ folder, backLabel }: { folder: string; backLabel:
       }
       toolbar={
         <>
-          <button className="m-icon-btn" aria-label="Graph" onClick={() => useVault.getState().navigate({ kind: "graph" })}>
-            <Graph size={24} />
-          </button>
+          <span className="m-toolbar-group">
+            <button className="m-icon-btn" aria-label="Graph" onClick={() => useVault.getState().navigate({ kind: "graph" })}>
+              <Graph size={24} />
+            </button>
+            <button className="m-icon-btn" aria-label="Today’s note" onClick={() => void openDailyNote()}>
+              <CalendarDot size={24} />
+            </button>
+          </span>
           <span className="m-toolbar-label">
             {pageCount} {pageCount === 1 ? "page" : "pages"}
           </span>
@@ -227,6 +235,21 @@ export function BrowseScreen({ folder, backLabel }: { folder: string; backLabel:
               <span className="m-cell-title">Import files</span>
               <span className="m-cell-hint">Markdown, Word, text</span>
             </button>
+          </div>
+          {templatesNow().length > 0 && (
+            <>
+              <div className="m-group-label">New from template</div>
+              <div className="m-group">
+                {templatesNow().map((t) => (
+                  <button key={t} className="m-cell" onClick={() => (setMore(false), void newPageFromTemplate(t, folder))}>
+                    <span className="m-cell-icon"><Stamp size={21} /></span>
+                    <span className="m-cell-title">{templateName(t)}</span>
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+          <div className="m-group">
             <button className="m-cell" onClick={() => (setMore(false), void useVault.getState().openInObsidian(folder || undefined))}>
               <span className="m-cell-icon"><ArrowSquareOut size={21} /></span>
               <span className="m-cell-title">Open in Obsidian</span>

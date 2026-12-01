@@ -1,4 +1,6 @@
 import {
+  CalendarDot,
+  Stamp,
   DownloadSimple,
   FolderSimpleDashed,
   ArrowSquareOut,
@@ -25,6 +27,7 @@ import { useLayoutEffect, useMemo, useRef, useState, type MouseEvent as RMouseEv
 import { backend, isTauri } from "../lib/backend";
 import { create } from "zustand";
 import { currentFolder } from "../lib/prefs";
+import { newPageFromTemplate, openDailyNote, templateName, templatesNow } from "../lib/vault/daily";
 import { EXPORTS, exportNote, importFiles, pickImport } from "../lib/exchange/io";
 import { EXPORT_ICONS } from "./ExportMenu";
 import { useVault } from "../lib/vault/store";
@@ -331,6 +334,9 @@ export function Sidebar({ onHide }: { onHide: () => void }) {
       <button className="nav-item" aria-current={view.kind === "graph" ? "page" : undefined} onClick={() => useVault.getState().navigate({ kind: "graph" })}>
         <Graph size={16} /> Graph <kbd>⌘G</kbd>
       </button>
+      <button className="nav-item" onClick={() => void openDailyNote()}>
+        <CalendarDot size={16} /> Today <kbd>⌘D</kbd>
+      </button>
       <button className="nav-item" onClick={() => void newPage()}>
         <NotePencil size={16} /> New page <kbd>⌘N</kbd>
       </button>
@@ -387,6 +393,12 @@ export function Sidebar({ onHide }: { onHide: () => void }) {
                   <span className="icon"><NotePencil size={17} /></span>
                   <span className="title">New page</span>
                 </button>
+                {templatesNow().map((t) => (
+                  <button key={t} className="menu-item" onClick={() => (setMenu(null), void newPageFromTemplate(t, menu.node?.path ?? ""))}>
+                    <span className="icon"><Stamp size={17} /></span>
+                    <span className="title">New “{templateName(t)}” page</span>
+                  </button>
+                ))}
                 <button
                   className="menu-item"
                   onClick={() => {

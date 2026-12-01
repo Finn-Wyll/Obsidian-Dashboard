@@ -119,6 +119,7 @@ export const demoBackend: Backend = {
           { query: "tag:#reading", color: { a: 1, rgb: 0x2fa86b } },
         ],
       });
+    if (name === "daily-notes.json") return JSON.stringify({ folder: "Journal/Daily", format: "YYYY-MM-DD", template: "Templates/Daily" });
     return null;
   },
   assetUrl(_root, path) {

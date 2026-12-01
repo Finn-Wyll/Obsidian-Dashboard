@@ -16,6 +16,7 @@ import {
   Minus,
   Paperclip,
   Quotes,
+  Stamp,
   Table,
   TextAa,
   TextHOne,
@@ -28,6 +29,7 @@ import type { JSX } from "react";
 import { backend } from "../../lib/backend";
 import { newBaseYaml } from "../../lib/bases/base";
 import { currentFolder, prefs } from "../../lib/prefs";
+import { templateBlocks, templateName, templatesNow } from "../../lib/vault/daily";
 import { linkTarget, useVault } from "../../lib/vault/store";
 import type { Editor } from "./schema";
 import { linkMode } from "./linkMode";
@@ -175,6 +177,21 @@ export function getSlashItems(editor: Editor): SlashItem[] {
     { id: "embedPage", title: "Embed page", group: "Pages", aliases: ["embed", "transclude", "include", "![["], icon: ic(ArrowSquareOut), run: () => openLinkMenu(editor, true) },
     { id: "image", title: "Image", group: "Media", aliases: ["image", "picture", "photo", "img"], icon: ic(Image), run: () => void insertAttachment(editor, "image/*") },
     { id: "file", title: "File", group: "Media", aliases: ["file", "attachment", "pdf", "upload"], icon: ic(Paperclip), run: () => void insertAttachment(editor, "*/*") },
+    ...templatesNow().map((t) => ({
+      id: `template:${t}`,
+      title: templateName(t),
+      group: "Templates",
+      aliases: ["template", "tpl", templateName(t).toLowerCase()],
+      icon: ic(Stamp),
+      run: async () => {
+        const at = editor.getTextCursorPosition().block;
+        const blocks = await templateBlocks(t, currentNote());
+        if (!blocks.length) return;
+        const empty = at.type === "paragraph" && !(at.content as unknown[] | undefined)?.length;
+        if (empty) editor.replaceBlocks([at], blocks as never);
+        else editor.insertBlocks(blocks as never, at, "after");
+      },
+    })),
     { id: "table", title: "Table", group: "Advanced", aliases: ["table", "grid", "rows"], icon: ic(Table), run: block("table") },
     {
       id: "database",

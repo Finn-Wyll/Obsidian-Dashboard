@@ -883,3 +883,8 @@ html.mobile .dialog.settings {
 @media (prefers-reduced-motion: reduce) {
   .m-drag-grip { transition: none; }
 }
+
+.m-toolbar-group {
+  display: flex;
+  align-items: center;
+}

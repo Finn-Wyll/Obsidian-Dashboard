@@ -1,5 +1,31 @@
 // Sample notes for the browser preview. Plain Obsidian Markdown.
 export const DEMO_FILES: Record<string, string> = {
+  "Templates/Daily.md": `---
+tags:
+  - daily
+---
+## Focus
+
+- [ ] 
+
+## Notes
+
+## Done today
+`,
+  "Templates/Meeting.md": `# {{title}}
+
+**Date:** {{date:dddd D MMMM YYYY}}, {{time}}
+
+## Attendees
+
+- 
+
+## Notes
+
+## Actions
+
+- [ ] 
+`,
   "Welcome.md": `---
 tags:
   - start

@@ -1,0 +1,88 @@
+// Today's note and templates, on top of the vault store.
+import { backend } from "../backend";
+import { markdownToBlocks } from "../markdown/parse";
+import { splitFrontmatter } from "../markdown/note";
+import { dailyConfig, dailyPath, renderTemplate, templatesConfig, type TemplatesConfig } from "./periodic";
+import { useVault } from "./store";
+
+const parentOf = (p: string) => (p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : "");
+const nameOf = (p: string) => p.split("/").pop()!.replace(/\.md$/i, "");
+
+async function readJson(name: string) {
+  const v = useVault.getState().vault;
+  return v ? backend.readConfig(v.path, name).catch(() => null) : null;
+}
+
+export async function getTemplatesConfig(): Promise<TemplatesConfig> {
+  return templatesConfig(await readJson("templates.json"));
+}
+
+/** Template pages in the vault's Templates folder (Settings > Templates in Obsidian). */
+export async function listTemplates(): Promise<string[]> {
+  await refreshTemplateConfig();
+  return templatesNow();
+}
+
+/** Finds a template the way Obsidian does: an exact path, else a page of that name. */
+function resolveTemplate(ref: string): string | null {
+  if (!ref) return null;
+  const files = useVault.getState().files.filter((f) => f.kind === "file").map((f) => f.path);
+  const want = ref.replace(/\.md$/i, "").toLowerCase();
+  return files.find((p) => p.toLowerCase() === want + ".md") ?? files.find((p) => nameOf(p).toLowerCase() === want.split("/").pop()) ?? null;
+}
+
+async function templateText(path: string, title: string) {
+  const s = useVault.getState();
+  const raw = s.notes[path]?.content ?? (await backend.readText(s.vault!.path, path));
+  return renderTemplate(raw, title, await getTemplatesConfig());
+}
+
+/** Opens today's daily note, creating it (from the daily template) if needed. */
+export async function openDailyNote(date = new Date()) {
+  const s = useVault.getState();
+  if (!s.vault) return;
+  const cfg = dailyConfig(await readJson("daily-notes.json"));
+  const path = dailyPath(cfg, date);
+  const existing = s.files.find((f) => f.path.toLowerCase() === path.toLowerCase());
+  if (existing) return s.navigate({ kind: "note", path: existing.path });
+  const tpl = resolveTemplate(cfg.template);
+  const content = tpl ? await templateText(tpl, nameOf(path)) : "";
+  const created = await s.createNote(parentOf(path), nameOf(path), content);
+  s.navigate({ kind: "note", path: created });
+}
+
+/** New page filled from a template; the {{title}} is the new page's name. */
+export async function newPageFromTemplate(template: string, folder: string, name = "Untitled") {
+  const s = useVault.getState();
+  const created = await s.createNote(folder, name, "");
+  const content = await templateText(template, nameOf(created));
+  await s.saveNote(created, content);
+  s.navigate({ kind: "note", path: created });
+  return created;
+}
+
+/** Template body as editor blocks, for inserting into the open page. */
+export async function templateBlocks(template: string, intoPath: string) {
+  const text = await templateText(template, nameOf(intoPath));
+  return markdownToBlocks(splitFrontmatter(text).body);
+}
+
+/** Templates folder, kept in sync with the vault so menus can list templates without waiting. */
+let templateFolder = "Templates";
+export async function refreshTemplateConfig() {
+  templateFolder = (await getTemplatesConfig()).folder;
+}
+export function templatesNow(): string[] {
+  const prefix = templateFolder.toLowerCase() + "/";
+  return useVault
+    .getState()
+    .files.filter((f) => f.kind === "file" && /\.md$/i.test(f.path) && f.path.toLowerCase().startsWith(prefix))
+    .map((f) => f.path)
+    .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
+}
+export const templateName = nameOf;
+
+// Re-read the Templates setting whenever a vault opens.
+useVault.subscribe((s, prev) => {
+  if (s.vault && s.vault !== prev.vault) void refreshTemplateConfig();
+});

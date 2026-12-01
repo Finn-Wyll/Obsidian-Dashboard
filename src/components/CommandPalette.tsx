@@ -1,4 +1,5 @@
-import { DownloadSimple, FolderSimpleDashed } from "@phosphor-icons/react";
+import { CalendarDot, DownloadSimple, FolderSimpleDashed, Stamp } from "@phosphor-icons/react";
+import { newPageFromTemplate, openDailyNote, templateName, templatesNow } from "../lib/vault/daily";
 import { EXPORTS, exportNote, importFiles, pickImport } from "../lib/exchange/io";
 import { currentFolder } from "../lib/prefs";
 import { EXPORT_ICONS } from "./ExportMenu";
@@ -72,7 +73,15 @@ export function CommandPalette() {
     if (!query || "graph".startsWith(query)) {
       out.push({ key: "graph", title: "Open graph view", icon: <Graph size={18} />, run: () => s.navigate({ kind: "graph" }) });
     }
+    const here = currentFolder(s.view.kind === "note" ? s.view.path : undefined);
     const commands: Result[] = [
+      { key: "today", title: "Open today’s note", sub: "⌘D", icon: <CalendarDot size={18} />, run: () => void openDailyNote() },
+      ...templatesNow().map((t) => ({
+        key: `tpl-${t}`,
+        title: `New page from template “${templateName(t)}”`,
+        icon: <Stamp size={18} />,
+        run: () => void newPageFromTemplate(t, here),
+      })),
       {
         key: "import",
         title: "Import files…",

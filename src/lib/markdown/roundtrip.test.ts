@@ -100,3 +100,18 @@ describe("notes", () => {
     expect(out).toContain("status: done");
   });
 });
+
+import { moveProperty, renameProperty, stringifyProperties as writeProps } from "./note";
+describe("property order and names", () => {
+  const raw = "title: A # the title\nstatus: draft\nrating: 3";
+  it("writes properties in their new order, keeping comments", () => {
+    const props = moveProperty({ title: "A", status: "draft", rating: 3 }, "rating", 0);
+    expect(writeProps(raw, props)).toBe("rating: 3\ntitle: A # the title\nstatus: draft");
+  });
+  it("renames in place", () => {
+    const props = renameProperty({ title: "A", status: "draft", rating: 3 }, "status", "stage");
+    expect(Object.keys(props)).toEqual(["title", "stage", "rating"]);
+    expect(writeProps(raw, props)).toBe("title: A # the title\nstage: draft\nrating: 3");
+    expect(renameProperty({ a: 1, b: 2 }, "a", "b")).toEqual({ a: 1, b: 2 });
+  });
+});

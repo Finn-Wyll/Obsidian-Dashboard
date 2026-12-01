@@ -2729,3 +2729,74 @@ button.chip.tag:hover {
     grid-template-columns: 92px minmax(0, 1fr);
   }
 }
+
+/* Reordering properties: a handle in the margin, rows that make room. */
+.prop-row {
+  position: relative;
+}
+
+.props[data-dragging="true"] .prop-row {
+  transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.props[data-dragging="true"] .prop-row[data-drag="true"] {
+  z-index: 2;
+  transition: none;
+  background: var(--bg-elevated);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12), 0 0 0 1px var(--border);
+}
+
+.prop-grip {
+  position: absolute;
+  left: -22px;
+  top: 6px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 22px;
+  border-radius: 4px;
+  color: var(--text-3, var(--text-2));
+  cursor: grab;
+  opacity: 0;
+  touch-action: none;
+  transition: opacity 120ms ease-out;
+}
+
+.prop-row:hover .prop-grip,
+.prop-row[data-drag="true"] .prop-grip {
+  opacity: 1;
+}
+
+.prop-grip:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.prop-row[data-drag="true"] .prop-grip {
+  cursor: grabbing;
+}
+
+.prop-menu-hint {
+  margin: 0 12px 6px;
+  color: var(--text-3, var(--text-2));
+  font-size: 12px;
+}
+
+.prop-menu-hint[data-error="true"] {
+  color: var(--danger, #d33);
+}
+
+/* Phones: no hover, so the handle is always there (and big enough to grab). */
+html.mobile .prop-grip {
+  opacity: 0.55;
+  left: -26px;
+  width: 26px;
+  height: 30px;
+  top: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .props[data-dragging="true"] .prop-row {
+    transition: none;
+  }
+}

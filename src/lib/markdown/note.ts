@@ -80,7 +80,28 @@ export function stringifyProperties(previousRaw: string, properties: Properties)
     const currentJs = YAML.isNode(current) ? current.toJSON() : current;
     if (JSON.stringify(normaliseValue(currentJs)) !== JSON.stringify(v)) doc.set(k, v);
   }
+  // Keep the order the properties are given in (they can be reordered in the panel).
+  const order = Object.keys(properties);
+  const keyOf = (item: YAML.Pair) => String((item.key as YAML.Scalar)?.value ?? item.key);
+  map.items.sort((a, b) => order.indexOf(keyOf(a as YAML.Pair)) - order.indexOf(keyOf(b as YAML.Pair)));
   return doc.toString({ lineWidth: 0 }).replace(/\n$/, "");
+}
+
+/** Renames a property, keeping its place and value. */
+export function renameProperty(properties: Properties, from: string, to: string): Properties {
+  const name = to.replace(/:/g, "").trim();
+  if (!name || name === from || name in properties) return properties;
+  return Object.fromEntries(Object.entries(properties).map(([k, v]) => [k === from ? name : k, v]));
+}
+
+/** Moves a property to a new position. */
+export function moveProperty(properties: Properties, key: string, to: number): Properties {
+  const entries = Object.entries(properties);
+  const from = entries.findIndex(([k]) => k === key);
+  if (from < 0) return properties;
+  const [item] = entries.splice(from, 1);
+  entries.splice(Math.max(0, Math.min(entries.length, to)), 0, item);
+  return Object.fromEntries(entries);
 }
 
 export function serializeNote(frontmatterRaw: string, blocks: Block[]): string {

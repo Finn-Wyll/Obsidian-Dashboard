@@ -8,9 +8,12 @@ import {
   Tag,
   X,
   Trash,
+  ArrowUp,
+  ArrowDown,
+  DotsSixVertical,
 } from "@phosphor-icons/react";
-import { useState, type JSX } from "react";
-import type { Properties as Props, PropertyValue } from "../lib/markdown/note";
+import { useRef, useState, type JSX } from "react";
+import { moveProperty, renameProperty, type Properties as Props, type PropertyValue } from "../lib/markdown/note";
 import { Popover } from "./ui/Popover";
 
 type Kind = "text" | "number" | "checkbox" | "date" | "list" | "tags";
@@ -108,12 +111,70 @@ export function PropertiesPanel({ properties, onChange }: { properties: Props; o
   const [keyMenu, setKeyMenu] = useState<{ el: HTMLElement; key: string } | null>(null);
   const [newName, setNewName] = useState("");
   const entries = Object.entries(properties);
+  const listRef = useRef<HTMLDivElement>(null);
+  // Dragging a row by its handle: which row, how far, and where it would land.
+  const [drag, setDrag] = useState<{ key: string; from: number; dy: number; to: number; height: number } | null>(null);
+  const mids = useRef<number[]>([]);
+
+  const startDrag = (e: React.PointerEvent<HTMLElement>, key: string, index: number) => {
+    e.preventDefault();
+    const handle = e.currentTarget;
+    handle.setPointerCapture(e.pointerId);
+    const rows = [...(listRef.current?.querySelectorAll<HTMLElement>(":scope > .prop-row") ?? [])];
+    const rects = rows.map((r) => r.getBoundingClientRect());
+    mids.current = rects.map((r) => r.top + r.height / 2);
+    const startY = e.clientY;
+    const height = rects[index]?.height ?? 32;
+    setDrag({ key, from: index, dy: 0, to: index, height });
+    const move = (ev: PointerEvent) => {
+      const dy = ev.clientY - startY;
+      // It lands after every other row whose middle it has passed.
+      const y = mids.current[index] + dy;
+      const to = mids.current.filter((m, j) => j !== index && m < y).length;
+      setDrag((d) => (d ? { ...d, dy, to } : d));
+    };
+    const up = () => {
+      handle.removeEventListener("pointermove", move);
+      handle.removeEventListener("pointerup", up);
+      handle.removeEventListener("pointercancel", up);
+      setDrag((d) => {
+        if (d && d.to !== d.from) onChange(moveProperty(properties, d.key, d.to));
+        return null;
+      });
+    };
+    handle.addEventListener("pointermove", move);
+    handle.addEventListener("pointerup", up);
+    handle.addEventListener("pointercancel", up);
+  };
+
+  // Where each row sits while another is being dragged over it.
+  const shiftOf = (i: number) => {
+    if (!drag || i === drag.from) return 0;
+    if (drag.from < drag.to && i > drag.from && i <= drag.to) return -drag.height;
+    if (drag.from > drag.to && i >= drag.to && i < drag.from) return drag.height;
+    return 0;
+  };
 
   return (
-    <div className="props">
-      {entries.map(([k, v]) => (
-        <div className="prop-row" key={k}>
-          <button className="prop-key" onClick={(e) => setKeyMenu({ el: e.currentTarget, key: k })}>
+    <div className="props" ref={listRef} data-dragging={!!drag}>
+      {entries.map(([k, v], i) => (
+        <div
+          className="prop-row"
+          key={k}
+          data-drag={drag?.key === k}
+          style={drag ? { transform: `translateY(${drag.key === k ? drag.dy : shiftOf(i)}px)` } : undefined}
+        >
+          <span
+            className="prop-grip"
+            onPointerDown={(e) => startDrag(e, k, i)}
+            role="button"
+            tabIndex={-1}
+            aria-label={`Drag to reorder ${k}`}
+            title="Drag to reorder"
+          >
+            <DotsSixVertical size={14} weight="bold" />
+          </span>
+          <button className="prop-key" onClick={(e) => setKeyMenu({ el: e.currentTarget, key: k })} title="Rename, move or delete">
             {ICON[kindOf(k, v)]}
             <span>{k}</span>
           </button>
@@ -153,25 +214,89 @@ export function PropertiesPanel({ properties, onChange }: { properties: Props; o
       )}
       {keyMenu && (
         <Popover anchor={keyMenu.el} onClose={() => setKeyMenu(null)}>
-          <div className="menu" style={{ width: 220 }}>
-            <button
-              className="menu-item"
-              data-danger="true"
-              onClick={() => {
-                const next = { ...properties };
-                delete next[keyMenu.key];
-                onChange(next);
-                setKeyMenu(null);
-              }}
-            >
-              <span className="icon">
-                <Trash size={17} />
-              </span>
-              <span className="title">Delete property</span>
-            </button>
-          </div>
+          <KeyMenu
+            name={keyMenu.key}
+            index={entries.findIndex(([k]) => k === keyMenu.key)}
+            count={entries.length}
+            taken={(n) => n !== keyMenu.key && n in properties}
+            onRename={(n) => {
+              onChange(renameProperty(properties, keyMenu.key, n));
+              setKeyMenu(null);
+            }}
+            onMove={(to) => {
+              onChange(moveProperty(properties, keyMenu.key, to));
+              setKeyMenu(null);
+            }}
+            onDelete={() => {
+              const next = { ...properties };
+              delete next[keyMenu.key];
+              onChange(next);
+              setKeyMenu(null);
+            }}
+          />
         </Popover>
       )}
+    </div>
+  );
+}
+
+/** Rename a property (Return to save), move it, or delete it. */
+function KeyMenu({
+  name,
+  index,
+  count,
+  taken,
+  onRename,
+  onMove,
+  onDelete,
+}: {
+  name: string;
+  index: number;
+  count: number;
+  taken: (n: string) => boolean;
+  onRename: (n: string) => void;
+  onMove: (to: number) => void;
+  onDelete: () => void;
+}) {
+  const [draft, setDraft] = useState(name);
+  const clean = draft.replace(/:/g, "").trim();
+  const clash = clean !== name && taken(clean);
+  const commit = () => clean && clean !== name && !clash && onRename(clean);
+  return (
+    <div className="menu" style={{ width: 240 }}>
+      <div className="field" style={{ margin: "4px 10px 2px" }}>
+        <input
+          autoFocus
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onFocus={(e) => e.target.select()}
+          onKeyDown={(e) => e.key === "Enter" && commit()}
+          onBlur={commit}
+          aria-label="Property name"
+          aria-invalid={clash}
+        />
+      </div>
+      <div className="prop-menu-hint" data-error={clash}>
+        {clash ? `This page already has “${clean}”.` : "Rename here. Other pages keep their own names."}
+      </div>
+      <button className="menu-item" disabled={index <= 0} onClick={() => onMove(index - 1)}>
+        <span className="icon">
+          <ArrowUp size={17} />
+        </span>
+        <span className="title">Move up</span>
+      </button>
+      <button className="menu-item" disabled={index >= count - 1} onClick={() => onMove(index + 1)}>
+        <span className="icon">
+          <ArrowDown size={17} />
+        </span>
+        <span className="title">Move down</span>
+      </button>
+      <button className="menu-item" data-danger="true" onClick={onDelete}>
+        <span className="icon">
+          <Trash size={17} />
+        </span>
+        <span className="title">Delete property</span>
+      </button>
     </div>
   );
 }

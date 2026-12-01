@@ -42,21 +42,6 @@ final class Navigator: ObservableObject {
   @Published var searchText = ""
   /// The vault switcher (Today's vault button).
   @Published var showVaults = false
-  /// Something that scrolls sideways (Today's recent pages) is being dragged:
-  /// a sideways swipe there scrolls it instead of switching tabs.
-  var swipeBlockedUntil = Date.distantPast
-
-  private static let order: [AppTab] = [.today, .pages, .tasks, .search]
-
-  /// Swipe left or right on a screen: the next or previous tab.
-  func swipeTab(_ step: Int) {
-    guard let i = Self.order.firstIndex(of: tab) else { return }
-    let j = i + step
-    guard Self.order.indices.contains(j) else { return }
-    UISelectionFeedbackGenerator().selectionChanged()
-    tab = Self.order[j]
-  }
-
   init() {
     Engine.shared.onOpen = { [weak self] path in self?.push(.page(path)) }
     Engine.shared.onSearch = { [weak self] q in
@@ -152,46 +137,93 @@ extension RootView {
   }
 }
 
+/// Where the pager is between tabs, as a fraction (1.5 = halfway from Pages to
+/// Tasks). Only the tab bar watches it, so swiping redraws just the bar.
+@MainActor
+final class PagerProgress: ObservableObject {
+  @Published private(set) var value: CGFloat = 0
+  /// The last change was a jump (a tab tapped), not a finger dragging pages.
+  private(set) var jumped = false
+
+  func set(_ v: CGFloat) {
+    guard abs(v - value) > 0.0005 else { return }
+    jumped = abs(v - value) > 0.35
+    value = v
+  }
+}
+
+/// The four tabs side by side in a paging scroll view: swipe between them like
+/// Instagram. It is UIKit's own paging (1:1 tracking, momentum, rubber-band at
+/// the ends), and a tap on the bar switches straight away.
 struct MainTabs: View {
   @EnvironmentObject private var nav: Navigator
   @EnvironmentObject private var engine: Engine
   @Environment(\.theme) private var theme
+  @StateObject private var progress = PagerProgress()
   @State private var dueCount = 0
+  @State private var position: AppTab? = .today
+
+  static let order: [AppTab] = [.today, .pages, .tasks, .search]
 
   var body: some View {
-    TabView(selection: nav.selection) {
-      Tab(theme.title("Today"), systemImage: theme.icon(.today), value: AppTab.today) {
-        NavigationStack(path: nav.stack(.today)) {
-          TodayView().skinTabRoot().tabSwipe().routes()
+    GeometryReader { geo in
+      ScrollView(.horizontal) {
+        HStack(spacing: 0) {
+          ForEach(Self.order, id: \.self) { tab in
+            NavigationStack(path: nav.stack(tab)) { root(tab).skinTabRoot().routes() }
+              .frame(width: geo.size.width)
+              .id(tab)
+          }
         }
+        .scrollTargetLayout()
       }
-      Tab(theme.title("Pages"), systemImage: theme.icon(.pages), value: AppTab.pages) {
-        NavigationStack(path: nav.stack(.pages)) {
-          FolderView(path: "").skinTabRoot().tabSwipe(edgesOnly: true).routes()
-        }
-      }
-      Tab(theme.title("Tasks"), systemImage: theme.icon(.tasks), value: AppTab.tasks) {
-        NavigationStack(path: nav.stack(.tasks)) {
-          TasksView().skinTabRoot().tabSwipe().routes()
-        }
-      }
-      .badge(dueCount)
-      Tab(value: AppTab.search, role: .search) {
-        NavigationStack(path: nav.stack(.search)) {
-          SearchView().skinTabRoot().tabSwipe().routes()
-        }
+      .scrollTargetBehavior(.paging)
+      .scrollIndicators(.hidden)
+      .scrollBounceBehavior(.always, axes: .horizontal)
+      .scrollPosition(id: $position)
+      // Inside a tab (a folder, a page): no paging, so back-swipe and the editor own the gesture.
+      .scrollDisabled(!(nav.stacks[nav.tab] ?? []).isEmpty)
+      .onScrollGeometryChange(for: CGFloat.self) { g in
+        g.contentOffset.x / max(g.containerSize.width, 1)
+      } action: { _, now in
+        progress.set(now)
       }
     }
     .overlay(alignment: .bottom) {
-      if theme.styled && !onPage {
-        SkinTabBar(dueCount: dueCount)
+      if !onPage {
+        SkinTabBar(dueCount: dueCount, progress: progress)
           .transition(.move(edge: .bottom).combined(with: .opacity))
       }
     }
     .ignoresSafeArea(.keyboard, edges: .bottom)
     .animation(.smooth(duration: 0.3), value: onPage)
+    // Swiped to another tab: the navigator follows.
+    .onChange(of: position) { _, now in
+      if let now, now != nav.tab {
+        UISelectionFeedbackGenerator().selectionChanged()
+        nav.tab = now
+      }
+    }
+    // A tab chosen on the bar (or by code): jump there, like a tab bar does.
+    .onChange(of: nav.tab) { _, now in
+      if position != now {
+        var t = Transaction()
+        t.disablesAnimations = true
+        withTransaction(t) { position = now }
+      }
+    }
+    .onAppear { position = nav.tab }
     .task(id: engine.revision) {
       dueCount = (try? await engine.call("dueCount", as: Int.self)) ?? 0
+    }
+  }
+
+  @ViewBuilder private func root(_ tab: AppTab) -> some View {
+    switch tab {
+    case .today: TodayView()
+    case .pages: FolderView(path: "")
+    case .tasks: TasksView()
+    case .search: SearchView()
     }
   }
 
@@ -205,46 +237,12 @@ struct MainTabs: View {
 }
 
 private struct SkinTabRoot: ViewModifier {
-  @Environment(\.theme) private var theme
   func body(content: Content) -> some View {
-    content
-      .toolbar(theme.styled ? .hidden : .automatic, for: .tabBar)
-      .safeAreaInset(edge: .bottom, spacing: 0) {
-        if theme.styled { Color.clear.frame(height: 74) }
-      }
-  }
-}
-
-/// Swipe sideways on a tab's first screen to move to the next or previous tab.
-/// Where rows have their own swipe actions (Pages), the swipe starts at an edge.
-private struct TabSwipe: ViewModifier {
-  @EnvironmentObject private var nav: Navigator
-  let edgesOnly: Bool
-  @State private var width: CGFloat = 400
-
-  func body(content: Content) -> some View {
-    content
-      .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-      .simultaneousGesture(
-        DragGesture(minimumDistance: 24)
-          .onEnded { g in
-            let dx = g.translation.width
-            let dy = g.translation.height
-            let flick = g.predictedEndTranslation.width
-            guard abs(dx) > abs(dy) * 2, abs(dx) > 70 || abs(flick) > 180, Date() > nav.swipeBlockedUntil else { return }
-            if edgesOnly {
-              let x = g.startLocation.x
-              guard x < 36 || x > width - 36 else { return }
-            }
-            nav.swipeTab(dx < 0 ? 1 : -1)
-          }
-      )
+    content.safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: 74) }
   }
 }
 
 extension View {
-  func tabSwipe(edgesOnly: Bool = false) -> some View { modifier(TabSwipe(edgesOnly: edgesOnly)) }
-
   /// A tab's screen: with a skin, the skin's own tab bar replaces the system one.
   func skinTabRoot() -> some View { modifier(SkinTabRoot()) }
 }

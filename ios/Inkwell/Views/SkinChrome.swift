@@ -256,139 +256,166 @@ extension View {
 
 // MARK: - Tab bar
 
-/// The tab bar in the skin's own shape (Paper keeps the system's Liquid Glass
-/// bar). It drives the same native TabView; only the bar is drawn here.
+/// The tab bar, in the skin's own shape (Paper: Liquid Glass). The selector
+/// is one continuous piece: it slides with the pages as you swipe, and you
+/// can grab it and drag it along the bar like the system one; it swells and
+/// stretches while it moves and springs into place on release.
 struct SkinTabBar: View {
   @EnvironmentObject private var nav: Navigator
   @Environment(\.theme) private var theme
   @Environment(\.accessibilityReduceMotion) private var still
   let dueCount: Int
+  @ObservedObject var progress: PagerProgress
 
-  private var tabs: [(AppTab, String, Theme.Slot)] {
-    [(.today, "Today", .today), (.pages, "Pages", .pages), (.tasks, "Tasks", .tasks)]
-  }
-
-  /// While the selector is being dragged: its centre, in the bar's coordinates.
+  /// While a finger is on the bar: the selector's centre, and how fast it moves.
   @State private var dragX: CGFloat?
+  @State private var dragSpeed: CGFloat = 0
+  @State private var pressedSearch = false
+
+  private let tabs: [(tab: AppTab, title: String, icon: Theme.Slot)] = [
+    (.today, "Today", .today), (.pages, "Pages", .pages), (.tasks, "Tasks", .tasks),
+  ]
+  private let height: CGFloat = 62
+  private let inset: CGFloat = 5
 
   var body: some View {
     HStack(spacing: 10) {
       GeometryReader { geo in
-        let inner = geo.size.width - 10
-        let slot = inner / CGFloat(tabs.count)
-        let selected = tabs.firstIndex { $0.0 == nav.tab }
-        let hovered = dragX.map { min(max(Int($0 / slot), 0), tabs.count - 1) }
-        ZStack(alignment: .leading) {
-          // The selector: sits under the current tab, or follows the finger.
-          if let x = lensX(selected: selected, slot: slot, inner: inner) {
-            lensView
-              .frame(width: slot, height: 52)
-              .scaleEffect(dragX == nil ? 1 : 1.08)
-              .offset(x: x)
-          }
+        let slot = (geo.size.width - inset * 2) / CGFloat(tabs.count)
+        let p = progress.value
+        // Where the selector is: under the finger, else wherever the pages are.
+        let centre = dragX ?? (inset + slot * (min(max(p, 0), CGFloat(tabs.count - 1)) + 0.5))
+        let lit = litIndex(centre: centre, slot: slot)
+        // Paging towards Search hands the selector over to the round button.
+        let fade = dragX == nil ? min(max(p - CGFloat(tabs.count - 1), 0), 1) : 0
+        let travel = dragX == nil ? sin(.pi * (p - p.rounded(.down))) : min(abs(dragSpeed) / 2400, 1)
+
+        ZStack(alignment: .topLeading) {
+          barShape(wide: true)
+          lensView(pressed: dragX != nil)
+            .frame(width: slot, height: height - inset * 2)
+            // Liquid: it stretches along the way it's moving and swells under a finger.
+            .scaleEffect(x: 1 + travel * 0.22 + (dragX != nil ? 0.1 : 0), y: 1 - travel * 0.06 + (dragX != nil ? 0.1 : 0))
+            .offset(x: centre - slot / 2, y: inset)
+            .opacity(1 - fade)
           HStack(spacing: 0) {
             ForEach(Array(tabs.enumerated()), id: \.offset) { i, item in
-              let tab = item.0
-              let title = item.1
-              let slotIcon = item.2
-              let lit = hovered.map { $0 == i } ?? (nav.tab == tab)
-              Button {
-                nav.selection.wrappedValue = tab
-              } label: {
-                VStack(spacing: 3) {
-                  Image(systemName: theme.icon(slotIcon))
-                    .font(.system(size: 19, weight: theme.skin == "levelup" ? .heavy : .medium))
-                    .symbolVariant(lit ? .fill : .none)
-                    .overlay(alignment: .topTrailing) {
-                      if tab == .tasks && dueCount > 0 {
-                        Text("\(dueCount)")
-                          .font(.system(size: 11, weight: .bold, design: theme.design))
-                          .foregroundStyle(theme.accentText)
-                          .padding(.horizontal, 5)
-                          .frame(minWidth: 17, minHeight: 17)
-                          .background(theme.accent, in: badgeShape)
-                          .offset(x: 11, y: -7)
-                      }
-                    }
-                  Text(theme.title(title))
-                    .font(.system(size: 10.5, weight: .semibold, design: theme.design))
-                    .tracking(theme.skin == "redline" ? 1 : 0)
-                }
-                .foregroundStyle(lit ? selectedInk : theme.text2)
-                .frame(width: slot, height: 52)
-                .contentShape(Rectangle())
-              }
-              .buttonStyle(TabPress())
-              .accessibilityLabel(title)
-              .accessibilityAddTraits(nav.tab == tab ? .isSelected : [])
+              label(item.title, icon: item.icon, lit: lit == i && fade < 0.5, badge: item.tab == .tasks ? dueCount : 0)
+                .frame(width: slot, height: height)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(item.title)
+                .accessibilityAddTraits(nav.tab == item.tab ? [.isButton, .isSelected] : .isButton)
+                .accessibilityAction { nav.selection.wrappedValue = item.tab }
             }
           }
+          .padding(.horizontal, inset)
         }
-        .padding(5)
         .contentShape(Rectangle())
-        // Drag the selector across the bar like the system one: it follows
-        // the finger, and letting go on a tab selects it.
+        // One gesture for taps and drags: the selector comes to the finger on
+        // touch-down, follows it 1:1, and selects whatever it's let go over.
         .gesture(
-          DragGesture(minimumDistance: 6, coordinateSpace: .local)
+          DragGesture(minimumDistance: 0)
             .onChanged { g in
-              let x = min(max(g.location.x - 5, slot / 2), inner - slot / 2)
+              let x = rubberClamp(g.location.x, lo: inset + slot / 2, hi: geo.size.width - inset - slot / 2)
               if dragX == nil {
-                withAnimation(.spring(duration: 0.25, bounce: 0.2)) { dragX = x }
+                withAnimation(still ? nil : .spring(response: 0.28, dampingFraction: 0.78)) { dragX = x }
               } else {
                 dragX = x
               }
+              dragSpeed = g.velocity.width
             }
             .onEnded { g in
-              let x = min(max(g.location.x - 5, 0), inner - 1)
-              let i = min(max(Int(x / slot), 0), tabs.count - 1)
-              withAnimation(still ? .none : .spring(duration: 0.38, bounce: theme.skin == "glam" ? 0.3 : 0.18)) {
+              let x = min(max(g.location.x, inset), geo.size.width - inset - 1)
+              let i = min(max(Int((x - inset) / slot), 0), tabs.count - 1)
+              withAnimation(still ? nil : .spring(response: 0.38, dampingFraction: 0.72)) {
                 dragX = nil
-                nav.selection.wrappedValue = tabs[i].0
+                dragSpeed = 0
+                nav.selection.wrappedValue = tabs[i].tab
               }
             }
         )
-        .onChange(of: hovered) { _, now in
-          if now != nil { UISelectionFeedbackGenerator().selectionChanged() }
+        .onChange(of: lit) { _, _ in
+          if dragX != nil { UISelectionFeedbackGenerator().selectionChanged() }
         }
       }
-      .frame(height: 62)
-      .background { barShape(wide: true) }
+      .frame(height: height)
 
-      Button {
-        nav.selection.wrappedValue = .search
-      } label: {
+      // Search sits apart, as on iOS.
+      let searchOn = dragX == nil ? min(max(progress.value - CGFloat(tabs.count - 1), 0), 1) : 0
+      ZStack {
+        barShape(wide: false)
+        lensView(pressed: pressedSearch)
+          .padding(inset)
+          .opacity(searchOn)
+          .scaleEffect(pressedSearch ? 1.1 : 1)
         Image(systemName: "magnifyingglass")
           .font(.system(size: 20, weight: theme.skin == "levelup" ? .heavy : .medium))
-          .foregroundStyle(nav.tab == .search ? selectedInk : theme.text)
-          .frame(width: 62, height: 62)
-          .background {
-            ZStack {
-              barShape(wide: false)
-              if nav.tab == .search { lensView.padding(5) }
+          .foregroundStyle(searchOn > 0.5 ? selectedInk : theme.text)
+      }
+      .frame(width: height, height: height)
+      .contentShape(Rectangle())
+      .gesture(
+        DragGesture(minimumDistance: 0)
+          .onChanged { _ in if !pressedSearch { withAnimation(.spring(response: 0.25, dampingFraction: 0.7)) { pressedSearch = true } } }
+          .onEnded { _ in
+            withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) {
+              pressedSearch = false
+              nav.selection.wrappedValue = .search
             }
           }
-          .contentShape(Rectangle())
-      }
-      .buttonStyle(TabPress())
+      )
+      .accessibilityElement(children: .ignore)
       .accessibilityLabel("Search")
+      .accessibilityAddTraits(.isButton)
+      .accessibilityAction { nav.selection.wrappedValue = .search }
     }
     .padding(.horizontal, 16)
     .padding(.bottom, 6)
-    .animation(still ? .none : .spring(duration: 0.38, bounce: theme.skin == "glam" ? 0.3 : 0.18), value: nav.tab)
-    .sensoryFeedback(.selection, trigger: nav.tab)
+    // A tapped tab makes the pages jump: the selector springs there instead.
+    .animation(progress.jumped && !still ? .spring(response: 0.38, dampingFraction: 0.74) : nil, value: progress.value)
   }
 
-  /// Where the selector sits: under the dragging finger, else the current tab.
-  private func lensX(selected: Int?, slot: CGFloat, inner: CGFloat) -> CGFloat? {
-    if let dragX { return dragX - slot / 2 }
-    guard let selected else { return nil }
-    return CGFloat(selected) * slot
+  private func litIndex(centre: CGFloat, slot: CGFloat) -> Int {
+    min(max(Int((centre - inset) / slot), 0), tabs.count - 1)
+  }
+
+  /// Past the ends of the bar the selector resists instead of stopping dead.
+  private func rubberClamp(_ x: CGFloat, lo: CGFloat, hi: CGFloat) -> CGFloat {
+    func band(_ over: CGFloat) -> CGFloat { (over * 60 * 0.55) / (60 + 0.55 * abs(over)) }
+    if x < lo { return lo - band(lo - x) }
+    if x > hi { return hi + band(x - hi) }
+    return x
+  }
+
+  private func label(_ title: String, icon: Theme.Slot, lit: Bool, badge: Int) -> some View {
+    VStack(spacing: 3) {
+      Image(systemName: theme.icon(icon))
+        .font(.system(size: 19, weight: theme.skin == "levelup" ? .heavy : .medium))
+        .symbolVariant(lit ? .fill : .none)
+        .overlay(alignment: .topTrailing) {
+          if badge > 0 {
+            Text("\(badge)")
+              .font(.system(size: 11, weight: .bold, design: theme.design))
+              .foregroundStyle(.white)
+              .padding(.horizontal, 5)
+              .frame(minWidth: 17, minHeight: 17)
+              .background(theme.styled ? theme.accent : .red, in: badgeShape)
+              .offset(x: 11, y: -7)
+          }
+        }
+      Text(theme.title(title))
+        .font(.system(size: 10.5, weight: .semibold, design: theme.design))
+        .tracking(theme.skin == "redline" ? 1 : 0)
+    }
+    .foregroundStyle(lit ? selectedInk : (theme.styled ? theme.text2 : Color.primary))
+    .animation(.easeOut(duration: 0.12), value: lit)
   }
 
   private var selectedInk: Color {
     switch theme.skin {
     case "levelup": return theme.text
     case "glam": return theme.accentText
+    case "redline": return theme.accent
     default: return theme.accent
     }
   }
@@ -397,28 +424,38 @@ struct SkinTabBar: View {
     theme.skin == "redline" ? AnyShape(Rectangle()) : AnyShape(Capsule())
   }
 
-  /// The highlight behind the selected tab.
-  @ViewBuilder private var lensView: some View {
+  /// The selector.
+  @ViewBuilder private func lensView(pressed: Bool) -> some View {
     switch theme.skin {
     case "redline":
       ZStack(alignment: .bottom) {
-        Rectangle().fill(theme.accent.opacity(0.16))
+        Rectangle().fill(theme.accent.opacity(pressed ? 0.24 : 0.16))
         Rectangle().fill(theme.accent).frame(height: 2)
       }
     case "levelup":
       RoundedRectangle(cornerRadius: 7, style: .continuous)
         .fill(theme.active)
         .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(theme.text, lineWidth: 2))
+        .shadow(color: theme.text, radius: 0, x: pressed ? 3 : 0, y: pressed ? 3 : 0)
     case "glam":
       Capsule().fill(LinearGradient(colors: [Color(red: 1, green: 0.37, blue: 0.72), theme.accent], startPoint: .top, endPoint: .bottom))
         .shadow(color: theme.accent.opacity(0.35), radius: 6, y: 3)
         .glossShine()
     default:
-      Capsule().fill(theme.accent.opacity(0.15))
+      // Paper: a quiet pill, and a clear glass bubble while it's held.
+      #if compiler(>=6.2)
+        if #available(iOS 26.0, *), pressed {
+          Capsule().fill(.clear).glassEffect(.clear.interactive(), in: .capsule)
+        } else {
+          Capsule().fill(Color.primary.opacity(pressed ? 0.12 : 0.08))
+        }
+      #else
+        Capsule().fill(Color.primary.opacity(pressed ? 0.12 : 0.08))
+      #endif
     }
   }
 
-  /// The bar itself: cut HUD corners, an inked comic panel, or a glossy pill.
+  /// The bar itself: cut HUD corners, an inked comic panel, a glossy pill, or glass.
   @ViewBuilder private func barShape(wide: Bool) -> some View {
     switch theme.skin {
     case "redline":
@@ -439,19 +476,19 @@ struct SkinTabBar: View {
         .overlay(Capsule().strokeBorder(LinearGradient(colors: [.white.opacity(0.9), theme.accent.opacity(0.25)], startPoint: .top, endPoint: .bottom), lineWidth: 1.2))
         .shadow(color: theme.accent.opacity(0.28), radius: 14, y: 6)
     default:
-      Capsule().fill(.regularMaterial)
+      #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+          Capsule().fill(.clear).glassEffect(.regular, in: .capsule)
+        } else {
+          Capsule().fill(.regularMaterial).shadow(color: .black.opacity(0.12), radius: 16, y: 6)
+        }
+      #else
+        Capsule().fill(.regularMaterial).shadow(color: .black.opacity(0.12), radius: 16, y: 6)
+      #endif
     }
   }
 }
 
-/// Feedback on touch-down: a small press, or Level Up's panel pushed into its shadow.
-private struct TabPress: ButtonStyle {
-  func makeBody(configuration: Configuration) -> some View {
-    configuration.label
-      .scaleEffect(configuration.isPressed ? 0.92 : 1)
-      .animation(.spring(duration: 0.2, bounce: 0.3), value: configuration.isPressed)
-  }
-}
 
 /// A rectangle with two opposite corners cut off, like a HUD panel.
 struct CutCorners: Shape {

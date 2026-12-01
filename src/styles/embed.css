@@ -50,3 +50,28 @@ html.embed {
   height: 100%;
   touch-action: none;
 }
+
+/* Headings on a phone: a step down from the desktop scale, so a page's own
+   "# Title" doesn't dwarf the page name, and no gap when a page opens with one. */
+html.embed .note-editor .bn-block-content[data-content-type="heading"]:not([data-level]),
+html.embed .note-editor .bn-block-content[data-content-type="heading"][data-level="1"] {
+  font-size: 1.6em;
+  line-height: 1.18;
+  margin-top: 0.85em;
+}
+
+html.embed .note-editor .bn-block-content[data-content-type="heading"][data-level="2"] {
+  font-size: 1.32em;
+  line-height: 1.22;
+  margin-top: 0.8em;
+}
+
+html.embed .note-editor .bn-block-content[data-content-type="heading"][data-level="3"] {
+  font-size: 1.14em;
+  margin-top: 0.65em;
+}
+
+html.embed .note-editor .bn-editor > .bn-block-group > .bn-block-outer:first-child .bn-block-content[data-content-type="heading"],
+html.embed .static-body > :first-child {
+  margin-top: 0;
+}

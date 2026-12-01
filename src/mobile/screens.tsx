@@ -1,5 +1,6 @@
 import {
   DownloadSimple,
+  FolderSimpleDashed,
   ArrowSquareOut,
   CaretRight,
   Database,
@@ -35,6 +36,7 @@ import { NewVaultCard, VaultDeck } from "../components/dashboard/VaultDeck";
 import { useVaultDeck } from "../components/dashboard/Dashboard";
 import { EXPORTS, exportNote, importFiles, pickImport } from "../lib/exchange/io";
 import { EXPORT_ICONS } from "../components/ExportMenu";
+import { MoveList } from "../components/MoveDialog";
 
 const VISIBLE = /\.(md|base)$/i;
 
@@ -172,6 +174,7 @@ export function BrowseScreen({ folder, backLabel }: { folder: string; backLabel:
                 }
                 actions={[
                   { label: "Delete", tone: "danger", icon: <Trash size={20} />, run: () => void useVault.getState().trash(f.path) },
+                  { label: "Move", icon: <FolderSimpleDashed size={20} />, run: () => useVault.getState().set({ moving: f.path }) },
                   { label: "Rename", icon: <PencilSimple size={20} />, run: () => setRenaming(f.path) },
                 ]}
               >
@@ -339,6 +342,10 @@ export function PageScreen({ path, backLabel }: { path: string; backLabel: strin
             <button className="m-cell" onClick={() => (setMore(false), setRenaming(true))}>
               <span className="m-cell-icon"><PencilSimple size={21} /></span>
               <span className="m-cell-title">Rename</span>
+            </button>
+            <button className="m-cell" onClick={() => (setMore(false), useVault.getState().set({ moving: path }))}>
+              <span className="m-cell-icon"><FolderSimpleDashed size={21} /></span>
+              <span className="m-cell-title">Move to…</span>
             </button>
             <button className="m-cell" onClick={() => (setMore(false), void useVault.getState().openInObsidian(path))}>
               <span className="m-cell-icon"><ArrowSquareOut size={21} /></span>
@@ -553,5 +560,17 @@ export function VaultsScreen() {
         </Sheet>
       )}
     </div>
+  );
+}
+
+/** Phone "Move to…": the folder list as a sheet. */
+export function MoveSheet() {
+  const path = useVault((s) => s.moving);
+  if (!path) return null;
+  const close = () => useVault.getState().set({ moving: null });
+  return (
+    <Sheet title={`Move “${path.split("/").pop()!.replace(/\.(md|base)$/i, "")}”`} onClose={close} detents={["large"]} initial="large">
+      <MoveList path={path} onDone={close} autoFocus={false} />
+    </Sheet>
   );
 }

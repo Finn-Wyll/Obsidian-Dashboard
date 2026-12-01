@@ -10,6 +10,7 @@ import { GraphView } from "./components/GraphView";
 import { Home } from "./components/Home";
 import { Inspector } from "./components/Inspector";
 import { ExportMenu } from "./components/ExportMenu";
+import { MoveDialog } from "./components/MoveDialog";
 import { NotePage, saveState } from "./components/NotePage";
 import { Settings } from "./components/Settings";
 import { Sidebar } from "./components/Sidebar";
@@ -187,6 +188,9 @@ export default function App() {
       } else if (k === "n") {
         e.preventDefault();
         void s.createNote(currentFolder(s.view.kind === "note" ? s.view.path : undefined), "Untitled").then((p) => s.navigate({ kind: "note", path: p }));
+      } else if (k === "m" && e.shiftKey) {
+        e.preventDefault();
+        if (s.view.kind === "note") s.set({ moving: s.view.path });
       } else if (k === "g") {
         e.preventDefault();
         s.navigate({ kind: "graph" });
@@ -232,6 +236,7 @@ export default function App() {
       )}
       {palette && <CommandPalette />}
       {settings && <Settings />}
+      <MoveDialog />
       <Toasts />
     </>
   );

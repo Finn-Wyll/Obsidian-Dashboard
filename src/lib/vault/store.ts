@@ -46,6 +46,8 @@ type State = {
   settingsOpen: boolean;
   inspectorOpen: boolean;
   expanded: Record<string, boolean>;
+  /** Page or folder whose "Move to…" picker is open. */
+  moving: string | null;
 };
 
 type Actions = {
@@ -62,6 +64,8 @@ type Actions = {
   createNote(folder?: string, name?: string, content?: string): Promise<string>;
   createFolder(parent?: string, name?: string): Promise<string>;
   move(from: string, to: string): Promise<string | null>;
+  /** Move a page or folder into `folder` ("" is the vault root), keeping its name. */
+  moveInto(path: string, folder: string): Promise<string | null>;
   trash(path: string): Promise<void>;
   openInObsidian(path?: string): Promise<void>;
   toast(t: Omit<Toast, "id">): void;
@@ -170,8 +174,33 @@ export const useVault = create<State & Actions>((set, get) => ({
   settingsOpen: false,
   inspectorOpen: prefs().linksPanel,
   expanded: {},
+  moving: null,
 
   set: (p) => set(p),
+
+  async moveInto(path, folder) {
+    const name = path.split("/").pop()!;
+    const parent = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
+    if (folder === parent) return path;
+    if (folder === path || folder.startsWith(path + "/")) {
+      get().toast({ message: "A folder can’t be moved into itself.", tone: "error" });
+      return null;
+    }
+    const to = folder ? `${folder}/${name}` : name;
+    if (get().files.some((f) => f.path.toLowerCase() === to.toLowerCase())) {
+      get().toast({ message: `“${folder || "The vault root"}” already has something called “${name}”.`, tone: "error" });
+      return null;
+    }
+    const moved = await get().move(path, to);
+    if (moved) {
+      if (folder) get().toggleFolder(folder, true);
+      get().toast({
+        message: `Moved “${name.replace(/\.(md|base)$/i, "")}” to ${folder ? folder.split("/").pop() : "the vault root"}`,
+        action: { label: "Undo", run: () => void get().moveInto(moved, parent) },
+      });
+    }
+    return moved;
+  },
 
   async openVault(v) {
     set({ loading: true });

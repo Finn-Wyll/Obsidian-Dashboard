@@ -1,5 +1,6 @@
 import {
   DownloadSimple,
+  FolderSimpleDashed,
   ArrowSquareOut,
   CaretRight,
   CaretUpDown,
@@ -22,6 +23,7 @@ import {
 } from "@phosphor-icons/react";
 import { useLayoutEffect, useMemo, useRef, useState, type MouseEvent as RMouseEvent } from "react";
 import { backend, isTauri } from "../lib/backend";
+import { create } from "zustand";
 import { currentFolder } from "../lib/prefs";
 import { EXPORTS, exportNote, importFiles, pickImport } from "../lib/exchange/io";
 import { EXPORT_ICONS } from "./ExportMenu";
@@ -60,6 +62,55 @@ function displayName(n: TreeNode) {
 
 type MenuState = { x: number; y: number; node: TreeNode | null } | null;
 
+// Drag-to-move. During dragover the browser hides the dragged data, so the
+// source lives here; `target` is the folder that will receive the drop
+// ("" is the vault root), so the row for that folder can light up.
+const parentOf = (p: string) => (p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : "");
+let dragging: string | null = null;
+let springTimer = 0;
+let springFolder = "";
+const useDrop = create<{ target: string | null }>(() => ({ target: null }));
+
+function dropTargetFor(node: TreeNode | null): string | null {
+  if (!dragging) return null;
+  const target = node === null ? "" : node.kind === "folder" ? node.path : parentOf(node.path);
+  if (target === parentOf(dragging) || target === dragging || target.startsWith(dragging + "/")) return null;
+  return target;
+}
+
+function dragOver(e: React.DragEvent, node: TreeNode | null) {
+  if (!dragging) return;
+  const target = dropTargetFor(node);
+  if (useDrop.getState().target !== target) useDrop.setState({ target });
+  if (target !== null) {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+  }
+  // Spring-loaded folders: hover a closed folder and it opens.
+  if (node?.kind === "folder" && springFolder !== node.path) {
+    clearTimeout(springTimer);
+    springFolder = node.path;
+    if (!useVault.getState().expanded[node.path]) springTimer = window.setTimeout(() => useVault.getState().toggleFolder(node.path, true), 650);
+  }
+}
+
+function endDrag() {
+  dragging = null;
+  springFolder = "";
+  clearTimeout(springTimer);
+  useDrop.setState({ target: null });
+}
+
+function dropOn(e: React.DragEvent, node: TreeNode | null) {
+  const target = dropTargetFor(node);
+  const from = dragging;
+  endDrag();
+  if (from === null || target === null) return;
+  e.preventDefault();
+  e.stopPropagation();
+  void useVault.getState().moveInto(from, target);
+}
+
 function Row({
   node,
   depth,
@@ -75,7 +126,7 @@ function Row({
 }) {
   const view = useVault((s) => s.view);
   const open = useVault((s) => !!s.expanded[node.path]);
-  const [drop, setDrop] = useState(false);
+  const drop = useDrop((d) => node.kind === "folder" && d.target === node.path);
   const active = view.kind === "note" && view.path === node.path;
   const childrenRef = useRef<HTMLDivElement>(null);
   const wasOpen = useRef(open);
@@ -117,23 +168,13 @@ function Row({
         style={{ paddingLeft: 6 + depth * 14 }}
         draggable={renaming !== node.path}
         onDragStart={(e) => {
+          dragging = node.path;
           e.dataTransfer.setData("text/x-inkwell-path", node.path);
           e.dataTransfer.effectAllowed = "move";
         }}
-        onDragOver={(e) => {
-          if (node.kind !== "folder" || !e.dataTransfer.types.includes("text/x-inkwell-path")) return;
-          e.preventDefault();
-          setDrop(true);
-        }}
-        onDragLeave={() => setDrop(false)}
-        onDrop={(e) => {
-          setDrop(false);
-          const from = e.dataTransfer.getData("text/x-inkwell-path");
-          if (!from || node.kind !== "folder" || from === node.path || node.path.startsWith(from + "/")) return;
-          e.preventDefault();
-          void useVault.getState().move(from, `${node.path}/${from.split("/").pop()}`);
-          useVault.getState().toggleFolder(node.path, true);
-        }}
+        onDragEnd={endDrag}
+        onDragOver={(e) => dragOver(e, node)}
+        onDrop={(e) => dropOn(e, node)}
         onClick={activate}
         onKeyDown={(e) => {
           if (e.key === "Enter") activate();
@@ -238,6 +279,7 @@ export function Sidebar({ onHide }: { onHide: () => void }) {
   const view = useVault((s) => s.view);
   const tools = useVault((s) => s.tools);
   const tree = useMemo(() => buildTree(files), [files]);
+  const rootDrop = useDrop((d) => d.target === "");
   const [menu, setMenu] = useState<MenuState>(null);
   const [vaultMenu, setVaultMenu] = useState<HTMLElement | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -293,7 +335,7 @@ export function Sidebar({ onHide }: { onHide: () => void }) {
         <NotePencil size={16} /> New page <kbd>⌘N</kbd>
       </button>
 
-      <div className="sidebar-section">
+      <div className="sidebar-section" data-drop={rootDrop} onDragOver={(e) => dragOver(e, null)} onDrop={(e) => dropOn(e, null)}>
         <span>Pages</span>
         <span className="actions">
           <button className="icon-btn sm" title="New folder" onClick={() => void useVault.getState().createFolder("", "New folder").then(setRenaming)}>
@@ -310,14 +352,11 @@ export function Sidebar({ onHide }: { onHide: () => void }) {
         onContextMenu={(e) => {
           if (e.target === e.currentTarget) openMenu(e, null);
         }}
+        data-drop={rootDrop}
         onDragOver={(e) => {
-          if (e.target === e.currentTarget && e.dataTransfer.types.includes("text/x-inkwell-path")) e.preventDefault();
+          if (e.target === e.currentTarget) dragOver(e, null);
         }}
-        onDrop={(e) => {
-          if (e.target !== e.currentTarget) return;
-          const from = e.dataTransfer.getData("text/x-inkwell-path");
-          if (from && from.includes("/")) void useVault.getState().move(from, from.split("/").pop()!);
-        }}
+        onDrop={(e) => e.target === e.currentTarget && dropOn(e, null)}
       >
         {tree.map((n) => (
           <Row key={n.path} node={n} depth={0} menu={openMenu} renaming={renaming} setRenaming={setRenaming} />
@@ -379,6 +418,11 @@ export function Sidebar({ onHide }: { onHide: () => void }) {
                 <button className="menu-item" onClick={() => (setRenaming(menu.node!.path), setMenu(null))}>
                   <span className="icon"><PencilSimple size={17} /></span>
                   <span className="title">Rename</span>
+                </button>
+                <button className="menu-item" onClick={() => (setMenu(null), useVault.getState().set({ moving: menu.node!.path }))}>
+                  <span className="icon"><FolderSimpleDashed size={17} /></span>
+                  <span className="title">Move to…</span>
+                  <span className="hint">⌘⇧M</span>
                 </button>
                 {/\.md$/i.test(menu.node.path) && (
                   <>

@@ -1,4 +1,4 @@
-import { DownloadSimple } from "@phosphor-icons/react";
+import { DownloadSimple, FolderSimpleDashed } from "@phosphor-icons/react";
 import { EXPORTS, exportNote, importFiles, pickImport } from "../lib/exchange/io";
 import { currentFolder } from "../lib/prefs";
 import { EXPORT_ICONS } from "./ExportMenu";
@@ -84,6 +84,10 @@ export function CommandPalette() {
         },
       },
     ];
+    if (s.view.kind === "note") {
+      const path = s.view.path;
+      commands.push({ key: "move", title: "Move page to…", sub: "⌘⇧M", icon: <FolderSimpleDashed size={18} />, run: () => s.set({ moving: path }) });
+    }
     if (s.view.kind === "note" && /\.md$/i.test(s.view.path)) {
       const path = s.view.path;
       for (const f of EXPORTS) {

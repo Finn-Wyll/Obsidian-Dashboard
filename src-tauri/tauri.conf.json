@@ -25,7 +25,8 @@
           "x": 18,
           "y": 22
         },
-        "transparent": true
+        "transparent": true,
+        "dragDropEnabled": false
       }
     ],
     "security": {

@@ -3,7 +3,7 @@ import { useVault, type View } from "../lib/vault/store";
 import { Toasts } from "../components/ui/Toasts";
 import { Settings } from "../components/Settings";
 import { NavStack } from "./NavStack";
-import { BrowseScreen, GraphScreen, PageScreen, SearchScreen, VaultsScreen } from "./screens";
+import { BrowseScreen, GraphScreen, MoveSheet, PageScreen, SearchScreen, VaultsScreen } from "./screens";
 
 function render(view: View, backLabel: string | null) {
   switch (view.kind) {
@@ -39,6 +39,7 @@ export function MobileApp() {
     <div className="m-app">
       {vault ? <NavStack render={render} /> : <VaultsScreen />}
       {settings && <Settings />}
+      <MoveSheet />
       <Toasts />
     </div>
   );

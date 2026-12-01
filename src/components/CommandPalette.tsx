@@ -1,4 +1,3 @@
-import { isTemplatePath } from "../lib/vault/templateFolder";
 import { BookmarkSimple, CalendarDot, CheckCircle, ClockCounterClockwise, CornersOut, FilePdf, Hash, DownloadSimple, FolderSimpleDashed, Stamp } from "@phosphor-icons/react";
 import { isBookmarked, toggleBookmark } from "../lib/vault/bookmarks";
 import { newPageFromTemplate, openDailyNote, templateName, templatesNow } from "../lib/vault/daily";
@@ -10,11 +9,12 @@ import { openHistory } from "./HistoryDialog";
 import { toggleFocus } from "./PageStats";
 import { Database, FilePlus, FileText, Graph, MagnifyingGlass } from "@phosphor-icons/react";
 import { useLayoutEffect, useMemo, useRef, useState, type JSX } from "react";
-import { splitFrontmatter } from "../lib/markdown/note";
 import { type View, useVault } from "../lib/vault/store";
 import { play } from "../lib/skins/registry";
 import { Dialog } from "./ui/Dialog";
+import { searchNotes } from "../lib/vault/search";
 import { openTemplatePicker } from "./TemplatePicker";
+import { openDatabaseWizard } from "./DatabaseWizard";
 
 type Result = {
   key: string;
@@ -38,12 +38,6 @@ export function openPalette(query = "") {
 /** Lists the pages with a tag (⌘K, searching "#tag"). */
 export const openTag = (tag: string) => openPalette(`#${tag}`);
 
-function findSnippet(text: string, q: string): [string, string, string] | undefined {
-  const i = text.toLowerCase().indexOf(q);
-  if (i < 0) return undefined;
-  const start = Math.max(0, i - 40);
-  return [(start ? "…" : "") + text.slice(start, i), text.slice(i, i + q.length), text.slice(i + q.length, i + q.length + 80)];
-}
 
 /** ⌘K: jump to any page, search inside pages, or create one. */
 export function CommandPalette() {
@@ -85,37 +79,18 @@ export function CommandPalette() {
         .map(([t, c]) => ({ key: `#${t}`, title: `#${t}`, sub: `${c} page${c === 1 ? "" : "s"}`, icon: <Hash size={18} />, run: () => {}, refine: `#${t}` }));
     }
     const query = q.trim().toLowerCase();
-    const all = Object.values(notes).filter((n) => !isTemplatePath(n.path));
-    const scored = all
-      .map((n) => {
-        const name = n.path.split("/").pop()!.replace(/\.(md|base)$/i, "");
-        const lower = name.toLowerCase();
-        let score = -1;
-        let snip: Result["snippet"];
-        if (!query) score = 10 - Math.min(9, (Date.now() - n.mtime) / 864e5);
-        else if (lower === query) score = 100;
-        else if (lower.startsWith(query)) score = 80;
-        else if (lower.includes(query)) score = 60;
-        else {
-          const body = splitFrontmatter(n.content).body.replace(/\s+/g, " ");
-          snip = findSnippet(body, query);
-          if (snip) score = 20;
-        }
-        return { n, name, score, snip };
-      })
-      .filter((x) => x.score >= 0)
-      .sort((a, b) => b.score - a.score || b.n.mtime - a.n.mtime)
-      .slice(0, 40);
-    const out: Result[] = scored.map(({ n, name, snip }) => ({
-      key: n.path,
-      title: name,
-      sub: n.path.includes("/") ? n.path.slice(0, n.path.lastIndexOf("/")) : undefined,
-      snippet: snip,
-      icon: /\.base$/i.test(n.path) ? <Database size={18} /> : <FileText size={18} />,
-      run: () => s.navigate({ kind: "note", path: n.path }),
-      view: { kind: "note", path: n.path } as View,
+    // Shared with iPhone search: names, text and properties (status:active, rating>3, [author]).
+    const scored = searchNotes(notes, q, 40).map((h) => ({ ...h, name: h.title }));
+    const out: Result[] = scored.map((h) => ({
+      key: h.path,
+      title: h.title,
+      sub: h.reason ?? (h.folder || undefined),
+      snippet: h.snippet,
+      icon: /\.base$/i.test(h.path) ? <Database size={18} /> : <FileText size={18} />,
+      run: () => s.navigate({ kind: "note", path: h.path }),
+      view: { kind: "note", path: h.path } as View,
     }));
-    if (query && !scored.some((x) => x.name.toLowerCase() === query)) {
+    if (query && !/[:[\]<>]/.test(query) && !scored.some((x) => x.name.toLowerCase() === query)) {
       out.push({
         key: "create",
         title: `New page “${q.trim()}”`,
@@ -134,6 +109,7 @@ export function CommandPalette() {
       { key: "today", title: "Open today’s note", sub: "⌘D", icon: <CalendarDot size={18} />, run: () => void openDailyNote() },
       { key: "focus", title: "Focus mode", sub: "⌘⇧F", icon: <CornersOut size={18} />, run: toggleFocus },
       { key: "tasks", title: "Open tasks", sub: "⌘L", icon: <CheckCircle size={18} />, run: () => s.navigate({ kind: "tasks" }) },
+      { key: "database", title: "New database…", icon: <Database size={18} />, run: () => openDatabaseWizard({ folder: here }) },
       { key: "templates", title: "Manage templates", icon: <Stamp size={18} />, run: () => s.navigate({ kind: "templates" }) },
       { key: "from-template", title: "New page from template…", sub: "⇧⌘N", icon: <Stamp size={18} />, run: () => openTemplatePicker() },
       ...templatesNow().map((t) => ({
@@ -198,7 +174,7 @@ export function CommandPalette() {
         <MagnifyingGlass size={18} />
         <input
           autoFocus
-          placeholder="Search pages, #tags, or create one"
+          placeholder="Search pages, #tags, status:done, rating>3…"
           value={q}
           onChange={(e) => setQ(e.target.value)}
           onKeyDown={(e) => {

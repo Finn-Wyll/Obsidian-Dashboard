@@ -435,23 +435,15 @@ struct SkinTabBar: View {
     case "levelup":
       RoundedRectangle(cornerRadius: 7, style: .continuous)
         .fill(theme.active)
-        .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(theme.text, lineWidth: 2))
-        .shadow(color: theme.text, radius: 0, x: pressed ? 3 : 0, y: pressed ? 3 : 0)
+        .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(theme.text, lineWidth: pressed ? 2.5 : 2))
     case "glam":
       Capsule().fill(LinearGradient(colors: [Color(red: 1, green: 0.37, blue: 0.72), theme.accent], startPoint: .top, endPoint: .bottom))
-        .shadow(color: theme.accent.opacity(0.35), radius: 6, y: 3)
         .glossShine()
+        .clipShape(Capsule())
+        .shadow(color: theme.accent.opacity(0.35), radius: 6, y: 3)
     default:
-      // Paper: a quiet pill, and a clear glass bubble while it's held.
-      #if compiler(>=6.2)
-        if #available(iOS 26.0, *), pressed {
-          Capsule().fill(.clear).glassEffect(.clear.interactive(), in: .capsule)
-        } else {
-          Capsule().fill(Color.primary.opacity(pressed ? 0.12 : 0.08))
-        }
-      #else
-        Capsule().fill(Color.primary.opacity(pressed ? 0.12 : 0.08))
-      #endif
+      // Paper: one quiet pill that brightens a little while it's held.
+      Capsule().fill(Color.primary.opacity(pressed ? 0.13 : 0.08))
     }
   }
 

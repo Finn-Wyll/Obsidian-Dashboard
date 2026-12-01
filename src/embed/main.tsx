@@ -7,6 +7,7 @@ import { createRoot } from "react-dom/client";
 import { NotePage } from "../components/NotePage";
 import { GraphCanvas } from "../components/GraphCanvas";
 import { SkinController } from "../components/SkinController";
+import { DatabaseWizard, useDatabaseWizard } from "../components/DatabaseWizard";
 import type { Editor } from "../components/editor/schema";
 import { DEFAULT_GRAPH } from "../lib/graph/graphData";
 import { nativeEvent } from "../lib/backend/native";
@@ -22,6 +23,7 @@ import "../styles/mobile.css";
 import "../styles/iphone.css";
 import "../styles/embed.css";
 import "../styles/templates.css";
+import "../styles/databases.css";
 import "../styles/skins/redline.css";
 import "../styles/skins/levelup.css";
 import "../styles/skins/glam.css";
@@ -125,6 +127,7 @@ function PageHost({ path, seq }: { path: string; seq: number }) {
 function Engine() {
   const { mode, path, seq } = useShown();
   const vault = useVault((s) => s.vault);
+  const wizard = useDatabaseWizard((w) => w.request !== null);
   useEffect(() => {
     nativeEvent({ type: "ready" });
   }, []);
@@ -134,6 +137,7 @@ function Engine() {
   return (
     <div className="m-app m-shell e-root" data-mode={mode}>
       <SkinController />
+      {wizard && <DatabaseWizard />}
       {vault && mode === "page" && path && <PageHost path={path} seq={seq} />}
       {vault && mode === "graph" && (
         <div className="e-graph">

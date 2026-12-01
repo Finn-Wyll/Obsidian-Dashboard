@@ -1,0 +1,814 @@
+/*
+ * Databases: the New database dialog and the database page's toolbar,
+ * popovers and views. Skin tokens only, so every skin restyles them.
+ */
+
+/* ------------------------------------------------------------------ toolbar */
+
+.base-tab {
+  border-radius: var(--r-sm, 6px) var(--r-sm, 6px) 0 0;
+  transition: color 120ms ease-out, background 120ms ease-out;
+}
+
+.base-tab:hover {
+  color: var(--text);
+  background: var(--bg-hover);
+}
+
+.base-tab.add {
+  width: 30px;
+  justify-content: center;
+  padding: 0;
+}
+
+.base-tab-caret {
+  opacity: 0.55;
+  margin-left: -2px;
+}
+
+.base-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-right: 8px;
+}
+
+.base-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 8px 0;
+}
+
+.base-tool {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 9px;
+  border-radius: var(--r-sm, 6px);
+  color: var(--text-2);
+  font-size: 13px;
+  white-space: nowrap;
+  transition: background 100ms ease-out, color 100ms ease-out, transform 100ms ease-out;
+}
+
+.base-tool:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.base-tool:active {
+  transform: scale(0.97);
+}
+
+.base-tool[data-on="true"] {
+  color: var(--accent);
+}
+
+.base-tool.source {
+  max-width: 340px;
+  color: var(--text);
+  background: var(--bg-subtle, var(--bg-hover));
+}
+
+.base-tool.source span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.base-tool.primary {
+  background: var(--accent);
+  color: var(--accent-text, #fff);
+  font-weight: 600;
+  padding: 0 11px;
+}
+
+.base-tool.primary:hover {
+  filter: brightness(1.06);
+  background: var(--accent);
+  color: var(--accent-text, #fff);
+}
+
+.base-badge {
+  min-width: 17px;
+  height: 17px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font: 600 11px/17px var(--font-ui);
+  text-align: center;
+}
+
+.base-count {
+  margin-left: 6px;
+  color: var(--text-3, var(--text-2));
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.base-spacer {
+  flex: 1;
+}
+
+.base-search {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: var(--r-sm, 6px);
+  color: var(--text-3, var(--text-2));
+  transition: background 120ms ease-out, width 160ms ease-out;
+}
+
+.base-search:focus-within {
+  background: var(--bg-hover);
+  color: var(--text-2);
+}
+
+.base-search input {
+  width: 92px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font: 13px var(--font-ui);
+  transition: width 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.base-search input:focus,
+.base-search input:not(:placeholder-shown) {
+  width: 150px;
+}
+
+/* ------------------------------------------------------------------ table */
+
+.base-th {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+  height: 100%;
+  min-height: 32px;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.base-th:hover {
+  color: var(--text);
+}
+
+th.base-th-add {
+  width: 36px;
+}
+
+.base-input {
+  width: 100%;
+  min-width: 80px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  outline: none;
+  font: 14px var(--font-ui);
+  border-radius: 4px;
+}
+
+.base-input:focus {
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
+.base-input::placeholder,
+.base-empty {
+  color: transparent;
+}
+
+tr:hover .base-input::placeholder,
+tr:hover .base-empty {
+  color: var(--text-3, var(--text-2));
+}
+
+.base-check {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
+}
+
+.base-chips {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  min-height: 26px;
+  width: 100%;
+  overflow: hidden;
+}
+
+.base-ro {
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.base-name span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ------------------------------------------------------------------ cards and list */
+
+.base-card .s {
+  display: flex;
+  gap: 6px;
+}
+
+.base-card .k {
+  color: var(--text-3, var(--text-2));
+  min-width: 0;
+}
+
+.base-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.base-list-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 38px;
+  padding: 0 8px;
+  border-radius: var(--r-sm, 6px);
+  text-align: left;
+  transition: background 100ms ease-out;
+}
+
+.base-list-row:hover {
+  background: var(--bg-hover);
+}
+
+.base-list-row .t {
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.base-list-row .v {
+  color: var(--text-2);
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 50ch;
+}
+
+.base-empty-state {
+  padding: 22px 8px;
+  color: var(--text-2);
+  font-size: 14px;
+}
+
+.base-empty-state button {
+  color: var(--accent);
+  font-weight: 500;
+}
+
+/* ------------------------------------------------------------------ popovers */
+
+.base-pop {
+  padding: 10px;
+  max-width: calc(100vw - 24px);
+}
+
+.base-pop-title {
+  padding: 2px 4px 8px;
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--text);
+}
+
+.base-pop-hint {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 6px 4px;
+  color: var(--text-2);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.base-pop-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: var(--r-sm, 6px);
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.base-pop-add:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.base-pop-input {
+  width: 100%;
+  height: 32px;
+  margin-bottom: 6px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm, 6px);
+  background: var(--bg);
+  color: var(--text);
+  font: 13.5px var(--font-ui);
+  outline: none;
+}
+
+.base-pop-input:focus,
+.base-pop select:focus,
+.base-pop input:focus,
+.db-wizard select:focus,
+.db-wizard input:not([type="checkbox"]):focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.base-rule-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.base-rule-row.raw code {
+  flex: 1;
+  padding: 6px 8px;
+  border-radius: var(--r-sm, 6px);
+  background: var(--bg-code, var(--bg-subtle));
+  font-size: 12px;
+  white-space: pre-wrap;
+}
+
+.base-pop select,
+.base-pop input:not([type="checkbox"]),
+.db-wizard select,
+.db-wizard input:not([type="checkbox"]):not(.db-name) {
+  min-width: 0;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm, 6px);
+  background: var(--bg);
+  color: var(--text);
+  font: 13px var(--font-ui);
+  outline: none;
+}
+
+.base-rule-row select:first-child {
+  flex: 1 1 34%;
+}
+
+.base-rule-row input {
+  flex: 1 1 30%;
+}
+
+.icon-btn {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  flex: none;
+  border-radius: var(--r-sm, 6px);
+  color: var(--text-2);
+}
+
+.icon-btn:hover:not(:disabled) {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.icon-btn:disabled {
+  opacity: 0.3;
+}
+
+.base-source {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.base-col-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 32px;
+  border-radius: var(--r-sm, 6px);
+}
+
+.base-col-row:hover {
+  background: var(--bg-hover);
+}
+
+.base-col-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  height: 32px;
+  padding: 0 6px;
+  text-align: left;
+  color: var(--text-3, var(--text-2));
+  font-size: 13.5px;
+}
+
+.base-col-row[data-on="true"] .base-col-toggle {
+  color: var(--text);
+}
+
+.base-col-move {
+  display: flex;
+}
+
+.menu-item.danger {
+  color: var(--danger, #d33);
+}
+
+/* ------------------------------------------------------------------ New database */
+
+.dialog.db-wizard {
+  width: min(600px, calc(100vw - 32px));
+  max-height: min(720px, calc(100vh - 60px));
+  overflow-y: auto;
+}
+
+.db-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 20px 10px;
+  color: var(--accent);
+}
+
+.db-name {
+  flex: 1;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font: 650 22px/1.2 var(--font-display);
+  letter-spacing: -0.015em;
+}
+
+.db-name::placeholder {
+  color: var(--text-3, var(--text-2));
+}
+
+.db-step {
+  padding: 12px 20px;
+  border-top: 1px solid var(--border);
+}
+
+.db-step h3 {
+  margin: 0 0 10px;
+  font: 600 12.5px/1.3 var(--font-ui);
+  color: var(--text-2);
+}
+
+.db-hint {
+  margin: -4px 0 10px;
+  color: var(--text-3, var(--text-2));
+  font-size: 12.5px;
+}
+
+.db-segment {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 2px;
+  padding: 3px;
+  border-radius: calc(var(--r-md, 8px) + 2px);
+  background: var(--bg-subtle, var(--bg-hover));
+}
+
+.db-segment button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 30px;
+  border-radius: var(--r-md, 8px);
+  color: var(--text-2);
+  font-size: 13px;
+  white-space: nowrap;
+  transition: background 140ms ease-out, color 140ms ease-out, box-shadow 140ms ease-out;
+}
+
+.db-segment button[aria-checked="true"] {
+  background: var(--bg-elevated);
+  color: var(--text);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1), 0 0 0 1px var(--border);
+}
+
+.db-segment.small button {
+  height: 26px;
+  font-size: 12.5px;
+}
+
+.db-fields {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.db-fields select {
+  flex: 1;
+  max-width: 260px;
+}
+
+.db-op {
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.db-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.db-check input {
+  accent-color: var(--accent);
+}
+
+.db-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: var(--r-md, 8px);
+  background: var(--accent-soft);
+}
+
+.db-preview strong {
+  color: var(--text);
+  font-size: 13.5px;
+}
+
+.db-preview-desc {
+  color: var(--text-2);
+  font-size: 12.5px;
+}
+
+.db-preview-names {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.db-preview-names span {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--bg-elevated);
+  color: var(--text);
+  font-size: 12px;
+}
+
+.db-preview-names .more {
+  background: transparent;
+  color: var(--text-2);
+}
+
+.db-columns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.db-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 11px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--text-2);
+  font-size: 13px;
+  transition: background 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out, transform 100ms ease-out;
+}
+
+.db-chip:active {
+  transform: scale(0.96);
+}
+
+.db-chip[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.db-chip .n {
+  color: var(--text-3, var(--text-2));
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.db-layouts {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.db-layouts button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md, 8px);
+  color: var(--text-2);
+  font-size: 13px;
+  transition: border-color 120ms ease-out, background 120ms ease-out, transform 100ms ease-out;
+}
+
+.db-layouts button:active {
+  transform: scale(0.97);
+}
+
+.db-layouts button[aria-checked="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.db-foot {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--border);
+  background: var(--bg-elevated);
+}
+
+.db-foot .db-hint {
+  flex: 1;
+  margin: 0;
+}
+
+.db-cancel,
+.db-create {
+  height: 32px;
+  padding: 0 14px;
+  border-radius: var(--r-md, 8px);
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+.db-cancel {
+  color: var(--text-2);
+}
+
+.db-cancel:hover {
+  background: var(--bg-hover);
+}
+
+.db-create {
+  background: var(--accent);
+  color: var(--accent-text, #fff);
+  font-weight: 600;
+}
+
+.db-create:disabled {
+  opacity: 0.45;
+}
+
+/* ------------------------------------------------------------------ phones */
+
+html.mobile .base-toolbar {
+  gap: 2px;
+}
+
+html.mobile .base-count,
+html.mobile .base-spacer {
+  display: none;
+}
+
+html.mobile .base-tool.source {
+  flex: 1 1 100%;
+  max-width: none;
+  margin-bottom: 4px;
+}
+
+html.mobile .base-search input,
+html.mobile .base-search input:focus {
+  width: 90px;
+}
+
+html.mobile .db-segment {
+  grid-auto-flow: row;
+  grid-template-columns: 1fr 1fr;
+}
+
+html.mobile .db-foot .db-hint {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .base-tool,
+  .base-search input,
+  .db-segment button,
+  .db-chip,
+  .db-layouts button {
+    transition: none;
+  }
+}
+
+/* One line: the source shrinks before anything wraps. */
+.base-toolbar {
+  flex-wrap: nowrap;
+}
+
+.base-tool.source {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.base-tool {
+  flex: none;
+}
+
+.base-search {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+html.mobile .base-toolbar {
+  flex-wrap: wrap;
+}
+
+.db-chip-wrap {
+  display: contents;
+}
+
+.db-chip-label {
+  flex-basis: 100%;
+  margin-top: 4px;
+  color: var(--text-3, var(--text-2));
+  font-size: 12px;
+}
+
+/* Phones: source on its own line, then one row of search and icon buttons. */
+html.mobile .base-tool:not(.source):not(.primary) {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  justify-content: center;
+  font-size: 0;
+  gap: 0;
+  position: relative;
+}
+
+html.mobile .base-tool:not(.source):not(.primary) .base-badge {
+  position: absolute;
+  top: 2px;
+  right: 0;
+  min-width: 15px;
+  height: 15px;
+  font-size: 10px;
+  line-height: 15px;
+}
+
+html.mobile .base-tool.primary {
+  height: 36px;
+}
+
+html.mobile .base-search {
+  flex: 1 1 auto;
+  height: 36px;
+}
+
+html.mobile .base-search input,
+html.mobile .base-search input:focus {
+  width: 100%;
+  font-size: 16px;
+}
+
+html.mobile .base-search {
+  flex: 1 1 0;
+  min-width: 70px;
+}

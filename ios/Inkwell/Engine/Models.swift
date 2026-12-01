@@ -79,6 +79,7 @@ struct SearchData: Decodable {
     let title: String
     let folder: String
     let snippet: [String]?
+    let reason: String?
     var id: String { path }
   }
   struct Tag: Decodable, Identifiable {
@@ -293,4 +294,26 @@ struct TemplatesInfo: Decodable {
   let templates: [Item]
   let starters: [Starter]
   let settings: Settings
+}
+
+struct DatabaseOptions: Decodable {
+  struct TagCount: Decodable, Hashable { let tag: String; let count: Int }
+  struct ValueCount: Decodable, Hashable { let value: String; let count: Int }
+  struct Prop: Decodable, Hashable { let key: String; let count: Int; let values: [ValueCount] }
+  let folders: [String]
+  let tags: [TagCount]
+  let properties: [Prop]
+}
+
+struct DatabasePreview: Decodable {
+  struct Column: Decodable, Hashable, Identifiable {
+    let id: String
+    let label: String
+    let type: String
+    let count: Int
+  }
+  let count: Int
+  let names: [String]
+  let description: String
+  let columns: [Column]
 }

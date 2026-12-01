@@ -10,6 +10,20 @@ struct SearchView: View {
   var body: some View {
     List {
       if nav.searchText.trimmingCharacters(in: .whitespaces).isEmpty {
+        Section {
+          ForEach(["status:", "type:person", "rating>3", "[author]"], id: \.self) { example in
+            Button {
+              nav.searchText = example
+            } label: {
+              Label(example, systemImage: "slider.horizontal.3").foregroundStyle(.primary).font(.body.monospaced())
+            }
+          }
+        } header: {
+          Text(theme.title("Search by Property"))
+        } footer: {
+          Text("Type a property and a value, like status:done. Use > and < for numbers and dates, and [name] for pages that have it.")
+        }
+        .themedRow(theme)
         if let tags = data?.tags, !tags.isEmpty {
           Section(theme.title("Tags")) {
             ForEach(tags) { tag in
@@ -41,6 +55,11 @@ struct SearchView: View {
                   .font(.footnote)
                   .foregroundStyle(.secondary)
                   .lineLimit(2)
+              } else if let reason = hit.reason {
+                Label(reason, systemImage: "slider.horizontal.3")
+                  .font(.footnote)
+                  .foregroundStyle(.secondary)
+                  .lineLimit(1)
               } else if !hit.folder.isEmpty {
                 Text(hit.folder).font(.footnote).foregroundStyle(.secondary)
               }
@@ -54,7 +73,7 @@ struct SearchView: View {
     .listStyle(.insetGrouped)
     .themedList(theme)
     .navigationTitle(theme.title("Search"))
-    .searchable(text: $nav.searchText, placement: .navigationBarDrawer(displayMode: .always), prompt: "Pages, text, #tags")
+    .searchable(text: $nav.searchText, placement: .navigationBarDrawer(displayMode: .always), prompt: "Pages, #tags, status:done, rating>3")
     .autocorrectionDisabled()
     .textInputAutocapitalization(.never)
     .task(id: "\(nav.searchText)|\(engine.revision)") {

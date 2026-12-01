@@ -47,10 +47,18 @@ export function KeyboardToolbar({ editor }: { editor: Editor | null }) {
     document.addEventListener("selectionchange", onSel);
     const vv = window.visualViewport;
     let raf = 0;
+    // In the iPhone app, iOS tells the page exactly how much the keyboard covers;
+    // that beats inferring it from the visual viewport, which can lag or be wrong.
+    let native = false;
+    const onNative = (e: Event) => {
+      native = true;
+      setOffset((e as CustomEvent<{ height: number }>).detail.height);
+    };
+    window.addEventListener("inkwell-keyboard", onNative);
     const place = () => {
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => {
-        if (!vv) return;
+        if (!vv || native) return;
         // Distance from the layout viewport's bottom to the visual viewport's bottom = keyboard height.
         setOffset(Math.max(0, window.innerHeight - (vv.height + vv.offsetTop)));
       });
@@ -64,6 +72,7 @@ export function KeyboardToolbar({ editor }: { editor: Editor | null }) {
       document.removeEventListener("selectionchange", onSel);
       vv?.removeEventListener("resize", place);
       vv?.removeEventListener("scroll", place);
+      window.removeEventListener("inkwell-keyboard", onNative);
       cancelAnimationFrame(raf);
     };
   }, []);

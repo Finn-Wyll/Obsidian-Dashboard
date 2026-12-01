@@ -246,7 +246,17 @@ function evaluate(src: string, rec: FileRecord, now: Date): Value {
 
   function postfix(): Value {
     let v = primary();
-    while (peek()?.v === ".") {
+    while (peek()?.v === "." || peek()?.v === "[") {
+      if (peek()?.v === "[") {
+        // note["Property with spaces"] or list[0]
+        eat("[");
+        const key = or();
+        eat("]");
+        if (v && typeof v === "object" && "__note" in (v as object)) v = prop(String(key));
+        else if (Array.isArray(v)) v = v[Number(key)];
+        else throw new Unsupported("[ ]");
+        continue;
+      }
       eat(".");
       const name = eat().v;
       if (v && typeof v === "object" && "__note" in (v as object)) {

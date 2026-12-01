@@ -1,3 +1,4 @@
+import { openDatabaseWizard } from "./DatabaseWizard";
 import { isTemplatePath } from "../lib/vault/templateFolder";
 import {
   Browsers,
@@ -414,6 +415,17 @@ export function Sidebar({ onHide }: { onHide: () => void }) {
                 <button className="menu-item" onClick={() => (setMenu(null), void newPage(menu.node?.path ?? ""))}>
                   <span className="icon"><NotePencil size={17} /></span>
                   <span className="title">New page</span>
+                </button>
+                <button
+                  className="menu-item"
+                  onClick={() => {
+                    setMenu(null);
+                    const folder = menu.node?.path ?? "";
+                    openDatabaseWizard({ folder, source: folder ? { kind: "folder", folder, subfolders: true } : undefined });
+                  }}
+                >
+                  <span className="icon"><Database size={17} /></span>
+                  <span className="title">{menu.node ? "Database of this folder" : "New database"}</span>
                 </button>
                 {templatesNow().map((t) => (
                   <button key={t} className="menu-item" onClick={() => (setMenu(null), void newPageFromTemplate(t, menu.node?.path ?? ""))}>

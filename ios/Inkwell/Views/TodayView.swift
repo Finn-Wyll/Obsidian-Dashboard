@@ -246,6 +246,7 @@ struct NewPageMenu: View {
   let templates: [TemplateItem]
   var allowFolder = false
   @State private var picking = false
+  @State private var makingDatabase = false
   @State private var namingFolder = false
   @State private var folderName = ""
 
@@ -253,6 +254,7 @@ struct NewPageMenu: View {
     Menu {
       Button("New Page", systemImage: "doc.badge.plus") { create() }
       Button("From Template…", systemImage: "doc.on.doc") { picking = true }
+      Button("New Database…", systemImage: "tablecells") { makingDatabase = true }
       if allowFolder {
         Button("New Folder", systemImage: "folder.badge.plus") {
           folderName = ""
@@ -266,6 +268,7 @@ struct NewPageMenu: View {
     }
     .accessibilityLabel("New page")
     .sheet(isPresented: $picking) { TemplatePickerSheet(folder: folder) }
+    .sheet(isPresented: $makingDatabase) { NewDatabaseView(folder: folder) }
     .alert("New Folder", isPresented: $namingFolder) {
       TextField("Name", text: $folderName)
       Button("Cancel", role: .cancel) {}

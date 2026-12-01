@@ -30,6 +30,7 @@ final class Engine: NSObject, ObservableObject {
   var onShown: ((String) -> Void)?
 
   private var readyWaiters: [CheckedContinuation<Void, Never>] = []
+  private var pinOffset: NSKeyValueObservation?
 
   override init() {
     let config = WKWebViewConfiguration()
@@ -62,6 +63,33 @@ final class Engine: NSObject, ObservableObject {
     #endif
     webView.hideInputAccessory()
     webView.load(URLRequest(url: URL(string: "tauri://localhost/embed.html")!))
+
+    // The page scrolls inside itself; WebKit sometimes shifts the whole page up
+    // to reveal the caret, which carries the keyboard toolbar under the keyboard.
+    pinOffset = webView.scrollView.observe(\.contentOffset, options: [.new]) { sv, _ in
+      if sv.contentOffset != .zero { sv.contentOffset = .zero }
+    }
+    // Tell the page exactly how much of it the keyboard covers.
+    for name in [UIResponder.keyboardWillChangeFrameNotification, UIResponder.keyboardWillHideNotification] {
+      NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in
+        MainActor.assumeIsolated { self?.keyboardChanged(note) }
+      }
+    }
+  }
+
+  // MARK: Keyboard
+
+  private func keyboardChanged(_ note: Notification) {
+    var covered: CGFloat = 0
+    if note.name != UIResponder.keyboardWillHideNotification,
+      let end = (note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue,
+      let window = webView.window
+    {
+      let web = webView.convert(webView.bounds, to: window.screen.coordinateSpace)
+      covered = max(0, web.maxY - end.minY)
+    }
+    let duration = (note.userInfo?[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double) ?? 0.25
+    webView.evaluateJavaScript("window.dispatchEvent(new CustomEvent('inkwell-keyboard', { detail: { height: \(Int(covered.rounded())), duration: \(Int(duration * 1000)) } }))")
   }
 
   // MARK: Calls

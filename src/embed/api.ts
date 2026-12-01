@@ -18,6 +18,9 @@ import { listVersions, restoreVersion } from "../lib/vault/history";
 import { formatDate } from "../lib/vault/periodic";
 import { searchNotes } from "../lib/vault/search";
 import { useVault, vaultStats } from "../lib/vault/store";
+import { columnsFor, describeSource, pagesFor, type Layout, type Source } from "../lib/bases/builder";
+import { createDatabase } from "../lib/bases/actions";
+import { propertyIndex } from "../lib/vault/query";
 import {
   createTemplate,
   getTemplateSettings,
@@ -240,7 +243,7 @@ export const api: Record<string, (a: Args) => unknown> = {
 
   search(a) {
     const q = str(a, "q");
-    const hits = searchNotes(s().notes, q, 60).map((h) => ({ path: h.path, title: h.title, folder: h.folder, snippet: h.snippet ?? null }));
+    const hits = searchNotes(s().notes, q, 60).map((h) => ({ path: h.path, title: h.title, folder: h.folder, snippet: h.snippet ?? null, reason: h.reason ?? null }));
     const counts = new Map<string, number>();
     if (!q.trim()) for (const n of Object.values(s().notes)) for (const t of n.tags) counts.set(t, (counts.get(t) ?? 0) + 1);
     const tags = [...counts].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0])).map(([tag, count]) => ({ tag, count }));
@@ -312,6 +315,48 @@ export const api: Record<string, (a: Args) => unknown> = {
   },
   previewFormat(a) {
     return previewFormat(str(a, "format"));
+  },
+
+  // ------------------------------------------------------------ databases
+
+  /** What a new database can be built from: folders, tags and properties in use. */
+  databaseOptions() {
+    const pages = Object.values(s().notes).filter((n) => /\.md$/i.test(n.path) && !isTemplatePath(n.path));
+    const tags = new Map<string, number>();
+    for (const n of pages) for (const t of n.tags) tags.set(t, (tags.get(t) ?? 0) + 1);
+    return {
+      folders: s()
+        .files.filter((f) => f.kind === "folder" && !f.path.split("/").some((x) => x.startsWith(".")) && !isTemplatePath(f.path))
+        .map((f) => f.path)
+        .sort(),
+      tags: [...tags].sort((a, b) => b[1] - a[1]).map(([tag, count]) => ({ tag, count })),
+      properties: propertyIndex(pages)
+        .filter((p) => !/^(tags|aliases|cssclasses|position)$/i.test(p.key))
+        .map(({ key, count, values }) => ({ key, count, values })),
+    };
+  },
+  /** How many pages a source picks up, a few of their names, and suggested columns. */
+  databasePreview(a) {
+    const source = a.source as Source;
+    const pages = Object.values(s().notes).filter((n) => !isTemplatePath(n.path));
+    const matched = pagesFor(source, pages);
+    return {
+      count: matched.length,
+      names: matched.slice(0, 8).map((n) => nameOf(n.path)),
+      description: describeSource(source),
+      columns: columnsFor(matched).map(({ id, label, type, count }) => ({ id, label, type, count })),
+    };
+  },
+  async createDatabase(a) {
+    const source = a.source as Source;
+    const saveIn = source.kind === "folder" ? source.folder.split("/").slice(0, -1).join("/") : "";
+    return createDatabase({
+      name: str(a, "name"),
+      saveIn,
+      source,
+      columns: (a.columns as string[]) ?? [],
+      layout: (str(a, "layout") || "table") as Layout,
+    });
   },
 
   // ------------------------------------------------------------ actions

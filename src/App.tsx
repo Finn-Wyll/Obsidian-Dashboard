@@ -1,3 +1,4 @@
+import { DatabaseWizard, useDatabaseWizard } from "./components/DatabaseWizard";
 import { TemplatePicker, useTemplatePicker } from "./components/TemplatePicker";
 import { prefs } from "./lib/prefs";
 import { ArrowSquareOut, BookmarkSimple, CaretLeft, CaretRight, SidebarSimple, SquareHalf } from "@phosphor-icons/react";
@@ -106,6 +107,7 @@ export default function App() {
   const vault = useVault((s) => s.vault);
   const palette = useVault((s) => s.paletteOpen);
   const settings = useVault((s) => s.settingsOpen);
+  const databaseWizard = useDatabaseWizard((w) => w.request !== null);
   const templatePicker = useTemplatePicker((t) => t.open);
   const sidebar = useSidebar((x) => x.shown);
   const setSidebar = (v: boolean) => useSidebar.setState({ shown: v });
@@ -194,6 +196,7 @@ export default function App() {
       )}
       {palette && <CommandPalette />}
       {templatePicker && <TemplatePicker />}
+      {databaseWizard && <DatabaseWizard />}
       {settings && <Settings />}
       <MoveDialog />
       <HistoryDialog />

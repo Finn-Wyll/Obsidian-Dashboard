@@ -27,7 +27,7 @@ import {
 } from "@phosphor-icons/react";
 import type { JSX } from "react";
 import { backend } from "../../lib/backend";
-import { newBaseYaml } from "../../lib/bases/base";
+import { openDatabaseWizard } from "../DatabaseWizard";
 import { currentFolder, prefs } from "../../lib/prefs";
 import { templateBlocks, templateName, templatesNow } from "../../lib/vault/daily";
 import { formatDate } from "../../lib/vault/periodic";
@@ -230,24 +230,13 @@ export function getSlashItems(editor: Editor): SlashItem[] {
       group: "Advanced",
       aliases: ["database", "base", "bases", "db", "board", "gallery"],
       icon: ic(Database),
-      run: async () => {
-        const s = useVault.getState();
-        const v = s.vault;
-        if (!v) return;
-        const parent = noteFolder();
-        const existing = new Set(s.files.map((f) => f.path.toLowerCase()));
-        let name = "Database";
-        for (let i = 1; existing.has([parent, name].filter(Boolean).join("/").toLowerCase()) || existing.has([parent, name + ".base"].filter(Boolean).join("/").toLowerCase()); i++) name = `Database ${i}`;
-        const folder = [parent, name].filter(Boolean).join("/");
-        await s.createFolder(parent, name);
-        const basePath = `${folder}.base`;
-        await backend.writeText(v.path, basePath, newBaseYaml(folder, ["status", "tags"]));
-        await s.refreshFiles();
-        const notes = { ...useVault.getState().notes };
-        notes[basePath] = { path: basePath, content: newBaseYaml(folder, ["status", "tags"]), mtime: Date.now(), links: [], tags: [] };
-        useVault.setState({ notes });
-        insertOrUpdateBlockForSlashMenu(editor, { type: "embed", props: { target: linkTarget(basePath), alias: "", syntax: "wiki" } } as never);
-      },
+      // Opens "New database": pick a folder, tag or property; the result is embedded here.
+      run: () =>
+        openDatabaseWizard({
+          folder: noteFolder(),
+          onCreated: (basePath) =>
+            insertOrUpdateBlockForSlashMenu(editor, { type: "embed", props: { target: linkTarget(basePath), alias: "", syntax: "wiki" } } as never),
+        }),
     },
     { id: "code", title: "Code", group: "Advanced", aliases: ["code", "snippet", "pre", "```"], hint: "```", icon: ic(Code), run: block("codeBlock") },
     {

@@ -11,6 +11,7 @@ import { Home } from "./components/Home";
 import { Inspector } from "./components/Inspector";
 import { ExportMenu } from "./components/ExportMenu";
 import { MoveDialog } from "./components/MoveDialog";
+import { TasksView } from "./components/TasksView";
 import { openFind } from "./components/FindBar";
 import { openDailyNote } from "./lib/vault/daily";
 import { bookmarkedPaths, toggleBookmark, useBookmarks } from "./lib/vault/bookmarks";
@@ -88,7 +89,7 @@ function Toolbar({ sidebar, toggleSidebar }: { sidebar: boolean; toggleSidebar: 
       ? view.path.replace(/\.(md|base)$/i, "").split("/")
       : view.kind === "folder"
         ? view.path.split("/")
-        : [view.kind === "graph" ? "Graph" : "Home"];
+        : [view.kind === "graph" ? "Graph" : view.kind === "tasks" ? "Tasks" : "Home"];
   return (
     <header className="toolbar drag" data-tauri-drag-region>
       {!sidebar && (
@@ -152,7 +153,7 @@ function Workspace() {
   return (
     <div className="workspace" style={view.kind === "note" && inspector ? undefined : { gridTemplateColumns: "minmax(0,1fr)" }}>
       <div className="scroller" ref={ref}>
-        {view.kind === "note" ? <NotePage key={view.id ?? view.path} path={view.path} /> : <Home />}
+        {view.kind === "note" ? <NotePage key={view.id ?? view.path} path={view.path} /> : view.kind === "tasks" ? <TasksView /> : <Home />}
       </div>
       {view.kind === "note" && inspector && /\.md$/i.test(view.path) && <Inspector path={view.path} />}
     </div>
@@ -204,6 +205,9 @@ export default function App() {
       } else if (k === "f" && !e.shiftKey && s.view.kind === "note") {
         e.preventDefault();
         openFind();
+      } else if (k === "t" && !e.shiftKey) {
+        e.preventDefault();
+        s.navigate({ kind: "tasks" });
       } else if (k === "d" && !e.shiftKey) {
         e.preventDefault();
         void openDailyNote();

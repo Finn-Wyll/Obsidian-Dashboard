@@ -51,6 +51,28 @@ export async function openDailyNote(date = new Date()) {
   s.navigate({ kind: "note", path: created });
 }
 
+/** Path of today's daily note, creating it (from the daily template) if needed, without opening it. */
+export async function ensureDailyNote(date = new Date()): Promise<string> {
+  const s = useVault.getState();
+  const cfg = dailyConfig(await readJson("daily-notes.json"));
+  const path = dailyPath(cfg, date);
+  const existing = s.files.find((f) => f.path.toLowerCase() === path.toLowerCase());
+  if (existing) return existing.path;
+  const tpl = resolveTemplate(cfg.template);
+  const content = tpl ? await templateText(tpl, nameOf(path)) : "";
+  return s.createNote(parentOf(path), nameOf(path), content);
+}
+
+/** Adds lines to the end of today's note (quick capture, new tasks). */
+export async function appendToDaily(text: string) {
+  const s = useVault.getState();
+  const path = await ensureDailyNote();
+  const current = s.notes[path]?.content ?? (await backend.readText(s.vault!.path, path));
+  const body = current.replace(/\s+$/, "");
+  await s.saveNote(path, (body ? body + "\n" : "") + text.replace(/\s+$/, "") + "\n");
+  return path;
+}
+
 /** New page filled from a template; the {{title}} is the new page's name. */
 export async function newPageFromTemplate(template: string, folder: string, name = "Untitled") {
   const s = useVault.getState();

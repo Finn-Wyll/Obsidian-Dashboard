@@ -3,7 +3,7 @@ import { useVault, type View } from "../lib/vault/store";
 import { Toasts } from "../components/ui/Toasts";
 import { Settings } from "../components/Settings";
 import { NavStack } from "./NavStack";
-import { BrowseScreen, GraphScreen, MoveSheet, PageScreen, SearchScreen, VaultsScreen } from "./screens";
+import { BrowseScreen, GraphScreen, MoveSheet, TasksScreen, PageScreen, SearchScreen, VaultsScreen } from "./screens";
 
 function render(view: View, backLabel: string | null) {
   switch (view.kind) {
@@ -17,6 +17,8 @@ function render(view: View, backLabel: string | null) {
       return <GraphScreen backLabel={backLabel} />;
     case "search":
       return <SearchScreen backLabel={backLabel} initial={view.q} />;
+    case "tasks":
+      return <TasksScreen backLabel={backLabel} />;
   }
 }
 

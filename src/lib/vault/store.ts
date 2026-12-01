@@ -23,7 +23,9 @@ export type View =
   /** A folder listing (phone layout). */
   | { kind: "folder"; path: string }
   /** Search screen (phone layout). */
-  | { kind: "search"; q?: string };
+  | { kind: "search"; q?: string }
+  /** Every to-do in the vault. */
+  | { kind: "tasks" };
 
 let viewId = 1;
 

@@ -1,4 +1,5 @@
 import {
+  CheckCircle,
   BookmarkSimple,
   ClockCounterClockwise,
   CalendarDot,
@@ -43,6 +44,7 @@ import { EXPORT_ICONS } from "../components/ExportMenu";
 import { MoveList } from "../components/MoveDialog";
 import { headingsOf, Outline } from "../components/Outline";
 import { openFind } from "../components/FindBar";
+import { TasksView, useDueCount } from "../components/TasksView";
 import { bookmarkedPaths, isBookmarked, toggleBookmark, useBookmarks } from "../lib/vault/bookmarks";
 import { newPageFromTemplate, openDailyNote, templateName, templatesNow } from "../lib/vault/daily";
 
@@ -630,6 +632,7 @@ function QuickGroups() {
   const kinds = useMemo(() => new Map(files.map((f) => [f.path, f.kind])), [files]);
   const marks = bookmarkedPaths(items).filter((p) => kinds.get(p) === "file");
   const recents = recent.filter((p) => kinds.get(p) === "file" && !marks.includes(p)).slice(0, 3);
+  const due = useDueCount();
   const cell = (p: string, icon: React.ReactNode) => (
     <button key={p} className="m-cell" onClick={() => useVault.getState().navigate({ kind: "note", path: p })}>
       <span className="m-cell-icon accent">{icon}</span>
@@ -639,6 +642,14 @@ function QuickGroups() {
   );
   return (
     <>
+      <div className="m-group">
+        <button className="m-cell" onClick={() => useVault.getState().navigate({ kind: "tasks" })}>
+          <span className="m-cell-icon accent"><CheckCircle size={21} /></span>
+          <span className="m-cell-title">Tasks</span>
+          {due > 0 && <span className="m-cell-hint">{due} due</span>}
+          <CaretRight size={14} weight="bold" className="m-chevron" />
+        </button>
+      </div>
       {marks.length > 0 && (
         <>
           <div className="m-group-label">Bookmarks</div>
@@ -653,5 +664,13 @@ function QuickGroups() {
       )}
       {(marks.length > 0 || recents.length > 0) && <div className="m-group-label">All pages</div>}
     </>
+  );
+}
+
+export function TasksScreen({ backLabel }: { backLabel: string | null }) {
+  return (
+    <Screen title="Tasks" backLabel={backLabel} className="m-tasks-screen">
+      <TasksView mobile />
+    </Screen>
   );
 }

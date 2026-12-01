@@ -95,8 +95,10 @@ Back to [[Garden redesign]].
 
 ## Next week
 
-- [ ] Call the paving contractor
-- [ ] Order seedlings
+- [ ] Call the paving contractor 📅 2026-11-28 ⏫
+- [ ] Order seedlings 📅 ${new Date().toISOString().slice(0, 10)}
+- [ ] Book the skip for garden waste ⏳ ${new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10)}
+- [x] Measure the back fence ✅ 2026-11-25
 `,
   "Reading/Deep Work.md": `---
 author: Cal Newport

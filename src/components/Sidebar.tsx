@@ -1,4 +1,5 @@
 import {
+  CheckCircle,
   BookmarkSimple,
   ClockCounterClockwise,
   CalendarDot,
@@ -33,6 +34,7 @@ import { bookmarkedPaths, isBookmarked, toggleBookmark, useBookmarks } from "../
 import { newPageFromTemplate, openDailyNote, templateName, templatesNow } from "../lib/vault/daily";
 import { EXPORTS, exportNote, importFiles, pickImport } from "../lib/exchange/io";
 import { EXPORT_ICONS } from "./ExportMenu";
+import { useDueCount } from "./TasksView";
 import { useVault } from "../lib/vault/store";
 import { play } from "../lib/skins/registry";
 import { Popover } from "./ui/Popover";
@@ -286,6 +288,7 @@ export function Sidebar({ onHide }: { onHide: () => void }) {
   const tools = useVault((s) => s.tools);
   const tree = useMemo(() => buildTree(files), [files]);
   const rootDrop = useDrop((d) => d.target === "");
+  const due = useDueCount();
   const [menu, setMenu] = useState<MenuState>(null);
   const [vaultMenu, setVaultMenu] = useState<HTMLElement | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -339,6 +342,9 @@ export function Sidebar({ onHide }: { onHide: () => void }) {
       </button>
       <button className="nav-item" onClick={() => void openDailyNote()}>
         <CalendarDot size={16} /> Today <kbd>⌘D</kbd>
+      </button>
+      <button className="nav-item" aria-current={view.kind === "tasks" ? "page" : undefined} onClick={() => useVault.getState().navigate({ kind: "tasks" })}>
+        <CheckCircle size={16} /> Tasks {due > 0 ? <span className="nav-badge">{due}</span> : <kbd>⌘T</kbd>}
       </button>
       <button className="nav-item" onClick={() => void newPage()}>
         <NotePencil size={16} /> New page <kbd>⌘N</kbd>

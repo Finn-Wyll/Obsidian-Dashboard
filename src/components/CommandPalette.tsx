@@ -1,4 +1,4 @@
-import { BookmarkSimple, CalendarDot, Hash, DownloadSimple, FolderSimpleDashed, Stamp } from "@phosphor-icons/react";
+import { BookmarkSimple, CalendarDot, CheckCircle, Hash, DownloadSimple, FolderSimpleDashed, Stamp } from "@phosphor-icons/react";
 import { isBookmarked, toggleBookmark } from "../lib/vault/bookmarks";
 import { newPageFromTemplate, openDailyNote, templateName, templatesNow } from "../lib/vault/daily";
 import { EXPORTS, exportNote, importFiles, pickImport } from "../lib/exchange/io";
@@ -123,6 +123,7 @@ export function CommandPalette() {
     const here = currentFolder(s.view.kind === "note" ? s.view.path : undefined);
     const commands: Result[] = [
       { key: "today", title: "Open today’s note", sub: "⌘D", icon: <CalendarDot size={18} />, run: () => void openDailyNote() },
+      { key: "tasks", title: "Open tasks", sub: "⌘T", icon: <CheckCircle size={18} />, run: () => s.navigate({ kind: "tasks" }) },
       ...templatesNow().map((t) => ({
         key: `tpl-${t}`,
         title: `New page from template “${templateName(t)}”`,

@@ -171,7 +171,11 @@ struct DailyCard: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
       HStack {
-        Label(theme.title(daily.exists ? "Today’s Note" : "Start Today’s Note"), systemImage: theme.icon(.daily))
+        Label {
+          SkinTitle(daily.exists ? "Today’s Note" : "Start Today’s Note")
+        } icon: {
+          Image(systemName: theme.icon(.daily))
+        }
           .font(.headline.weight(theme.titleWeight == .bold ? .semibold : theme.titleWeight))
           .labelStyle(TintedIconLabel())
         Spacer()

@@ -35,6 +35,7 @@ function themeTokens() {
     accent: v("--accent"),
     accentText: v("--accent-text"),
     accentSoft: v("--accent-soft"),
+    active: v("--bg-active"),
     tagText: v("--tag-text"),
     fontUi: v("--font-ui"),
     fontDisplay: v("--font-display"),

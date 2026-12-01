@@ -75,3 +75,16 @@ html.embed .note-editor .bn-editor > .bn-block-group > .bn-block-outer:first-chi
 html.embed .static-body > :first-child {
   margin-top: 0;
 }
+
+/* The app draws the skin's backdrop and overlays (scanlines, the rolling
+   band) natively over every screen, so the page doesn't draw them twice. Its
+   own background stays, so textures like Level Up's halftone still show. */
+html.embed .e-root {
+  background: transparent;
+}
+
+html.embed[data-skin="redline"] body::after,
+html.embed[data-skin="redline"] body::before,
+html.embed .rl-band {
+  display: none;
+}

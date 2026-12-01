@@ -106,6 +106,7 @@ struct RootView: View {
     }
     .animation(.smooth(duration: 0.25), value: library.current)
     .animation(.smooth(duration: 0.25), value: library.loading)
+    .overlay { SkinOverlay(theme: Theme(settings: engine.settings)) }
     .overlay(alignment: .bottom) { ToastOverlay() }
     .task {
       if let last = library.lastVault { await library.open(last) }
@@ -147,30 +148,62 @@ struct MainTabs: View {
     TabView(selection: nav.selection) {
       Tab(theme.title("Today"), systemImage: theme.icon(.today), value: AppTab.today) {
         NavigationStack(path: nav.stack(.today)) {
-          TodayView().routes()
+          TodayView().skinTabRoot().routes()
         }
       }
       Tab(theme.title("Pages"), systemImage: theme.icon(.pages), value: AppTab.pages) {
         NavigationStack(path: nav.stack(.pages)) {
-          FolderView(path: "").routes()
+          FolderView(path: "").skinTabRoot().routes()
         }
       }
       Tab(theme.title("Tasks"), systemImage: theme.icon(.tasks), value: AppTab.tasks) {
         NavigationStack(path: nav.stack(.tasks)) {
-          TasksView().routes()
+          TasksView().skinTabRoot().routes()
         }
       }
       .badge(dueCount)
       Tab(value: AppTab.search, role: .search) {
         NavigationStack(path: nav.stack(.search)) {
-          SearchView().routes()
+          SearchView().skinTabRoot().routes()
         }
       }
     }
+    .overlay(alignment: .bottom) {
+      if theme.styled && !onPage {
+        SkinTabBar(dueCount: dueCount)
+          .transition(.move(edge: .bottom).combined(with: .opacity))
+      }
+    }
+    .ignoresSafeArea(.keyboard, edges: .bottom)
+    .animation(.smooth(duration: 0.3), value: onPage)
     .task(id: engine.revision) {
       dueCount = (try? await engine.call("dueCount", as: Int.self)) ?? 0
     }
   }
+
+  /// A page or the graph is showing: no tab bar there.
+  private var onPage: Bool {
+    switch nav.stacks[nav.tab]?.last {
+    case .page, .graph: return true
+    default: return false
+    }
+  }
+}
+
+private struct SkinTabRoot: ViewModifier {
+  @Environment(\.theme) private var theme
+  func body(content: Content) -> some View {
+    content
+      .toolbar(theme.styled ? .hidden : .automatic, for: .tabBar)
+      .safeAreaInset(edge: .bottom, spacing: 0) {
+        if theme.styled { Color.clear.frame(height: 74) }
+      }
+  }
+}
+
+extension View {
+  /// A tab's screen: with a skin, the skin's own tab bar replaces the system one.
+  func skinTabRoot() -> some View { modifier(SkinTabRoot()) }
 }
 
 extension View {
@@ -178,7 +211,7 @@ extension View {
   func routes() -> some View {
     navigationDestination(for: Route.self) { route in
       switch route {
-      case .folder(let path): FolderView(path: path)
+      case .folder(let path): FolderView(path: path).skinTabRoot()
       case .page(let path): PageView(path: path)
       case .graph: GraphScreen()
       }

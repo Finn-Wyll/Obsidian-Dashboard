@@ -20,6 +20,9 @@ struct Theme {
   var border = Color(uiColor: .separator)
   var accent = Color.accentColor
   var accentText = Color.white
+  /// The skin's "selected" fill (Level Up's yellow, Glam's pink wash).
+  var active = Color.accentColor.opacity(0.15)
+  var dark = false
   var radius: CGFloat = 18
   var design: Font.Design = .default
   var titleWeight: Font.Weight = .bold
@@ -30,6 +33,7 @@ struct Theme {
     guard let settings else { return }
     skin = settings.skin
     accent = settings.accentColor
+    dark = settings.effective == "dark"
     guard skin != "paper", let t = settings.theme else { return }
     styled = true
     bg = Color(css: t.bg) ?? bg
@@ -40,6 +44,7 @@ struct Theme {
     border = Color(css: t.borderStrong) ?? Color(css: t.border) ?? border
     accent = Color(css: t.accent) ?? accent
     accentText = Color(css: t.accentText) ?? accentText
+    active = t.active.flatMap { Color(css: $0) } ?? accent.opacity(0.15)
     radius = CGFloat(t.radius) + (t.radius > 0 ? 6 : 0)
     let font = (t.fontUi + " " + t.fontDisplay).lowercased()
     design = font.contains("mono") ? .monospaced : font.contains("rounded") ? .rounded : font.contains("serif") && !font.contains("sans-serif") ? .serif : .default
@@ -159,7 +164,7 @@ private struct ThemedList: ViewModifier {
     if theme.styled {
       content
         .scrollContentBackground(.hidden)
-        .background(theme.bg.ignoresSafeArea())
+        .background { SkinBackdrop(theme: theme) }
     } else {
       content
     }
@@ -177,14 +182,16 @@ private struct ThemedCard: ViewModifier {
   let theme: Theme
   let fill: Color?
   func body(content: Content) -> some View {
-    let shape = RoundedRectangle(cornerRadius: theme.styled ? theme.radius : 18, style: .continuous)
+    let shape: AnyShape = theme.skin == "redline"
+      ? AnyShape(CutCorners(cut: 12))
+      : AnyShape(RoundedRectangle(cornerRadius: theme.styled ? theme.radius : 18, style: .continuous))
     content
       .background(fill ?? (theme.styled ? theme.surface : Color(uiColor: .secondarySystemGroupedBackground)), in: shape)
       .overlay {
         if theme.inked {
-          shape.strokeBorder(theme.text, lineWidth: 2.5)
+          shape.stroke(theme.text, lineWidth: 2.5)
         } else if theme.styled {
-          shape.strokeBorder(theme.border, lineWidth: 1)
+          shape.stroke(theme.border, lineWidth: 1)
         }
       }
       .background {

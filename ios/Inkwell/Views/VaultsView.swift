@@ -85,7 +85,7 @@ struct VaultSwitcher: View {
           .padding(.top, 10)
           .padding(.bottom, 24)
       }
-      .background(theme.bg.ignoresSafeArea())
+      .background { SkinBackdrop(theme: theme) }
       .navigationTitle(theme.title("Vaults"))
       .toolbar {
         if closable {
@@ -233,7 +233,7 @@ struct VaultCard: View {
 
       Spacer(minLength: 18)
 
-      Text(theme.title(vault.name))
+      SkinTitle(vault.name)
         .font(.system(.largeTitle, design: theme.design).weight(theme.titleWeight))
         .lineLimit(2)
         .minimumScaleFactor(0.6)
@@ -278,6 +278,8 @@ struct VaultCard: View {
       .padding(.horizontal, 18)
       .frame(height: 50)
       .background(theme.accent, in: RoundedRectangle(cornerRadius: buttonRadius, style: .continuous))
+      .glossShine()
+      .clipShape(RoundedRectangle(cornerRadius: buttonRadius, style: .continuous))
     }
     .padding(22)
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

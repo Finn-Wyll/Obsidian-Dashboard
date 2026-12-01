@@ -177,6 +177,7 @@ struct ThemeTokens: Decodable, Equatable {
   let accent: String
   let accentText: String
   let accentSoft: String
+  let active: String?
   let tagText: String
   let fontUi: String
   let fontDisplay: String

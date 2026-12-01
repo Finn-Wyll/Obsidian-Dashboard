@@ -1,5 +1,6 @@
 import {
   CheckCircle,
+  CheckSquare,
   BookmarkSimple,
   ClockCounterClockwise,
   CalendarDot,
@@ -46,7 +47,8 @@ import { headingsOf, Outline } from "../components/Outline";
 import { openFind } from "../components/FindBar";
 import { TasksView, useDueCount } from "../components/TasksView";
 import { bookmarkedPaths, isBookmarked, toggleBookmark, useBookmarks } from "../lib/vault/bookmarks";
-import { newPageFromTemplate, openDailyNote, templateName, templatesNow } from "../lib/vault/daily";
+import { captureLines } from "../lib/vault/capture";
+import { appendToDaily, newPageFromTemplate, openDailyNote, templateName, templatesNow } from "../lib/vault/daily";
 
 const VISIBLE = /\.(md|base)$/i;
 
@@ -642,6 +644,7 @@ function QuickGroups() {
   );
   return (
     <>
+      <QuickJot />
       <div className="m-group">
         <button className="m-cell" onClick={() => useVault.getState().navigate({ kind: "tasks" })}>
           <span className="m-cell-icon accent"><CheckCircle size={21} /></span>
@@ -672,5 +675,33 @@ export function TasksScreen({ backLabel }: { backLabel: string | null }) {
     <Screen title="Tasks" backLabel={backLabel} className="m-tasks-screen">
       <TasksView mobile />
     </Screen>
+  );
+}
+
+/** Phone quick capture: a line typed here goes to today's note, timestamped. */
+function QuickJot() {
+  const [text, setText] = useState("");
+  const [task, setTask] = useState(false);
+  const save = async () => {
+    const t = text.trim();
+    if (!t) return;
+    setText("");
+    await appendToDaily(captureLines(t, task));
+    useVault.getState().toast({ message: task ? "Added a task to today’s note" : "Added to today’s note" });
+  };
+  return (
+    <form
+      className="m-jot"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void save();
+      }}
+    >
+      <NotePencil size={20} />
+      <input value={text} onChange={(e) => setText(e.target.value)} placeholder={task ? "New task for today" : "Jot something down"} enterKeyHint="done" aria-label="Quick note" />
+      <button type="button" className="m-jot-task" aria-pressed={task} aria-label="As a to-do" onClick={() => setTask((v) => !v)}>
+        <CheckSquare size={22} weight={task ? "fill" : "regular"} />
+      </button>
+    </form>
   );
 }

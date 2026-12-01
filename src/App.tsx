@@ -176,6 +176,18 @@ export default function App() {
     document.documentElement.classList.toggle("mobile", mobile);
   }, [mobile]);
 
+  // Menu-bar actions and the Quick note panel (Mac).
+  useEffect(() => {
+    if (!isTauri) return;
+    const offs: (() => void)[] = [];
+    void import("@tauri-apps/api/event").then(async ({ listen }) => {
+      offs.push(await listen("open-today", () => useVault.getState().vault && void openDailyNote()));
+      offs.push(await listen("open-tasks", () => useVault.getState().vault && useVault.getState().navigate({ kind: "tasks" })));
+      offs.push(await listen("capture-saved", () => useVault.getState().vault && void useVault.getState().rescan()));
+    });
+    return () => offs.forEach((f) => f());
+  }, []);
+
   // The vault dashboard is the start page; optionally skip straight into the last vault.
   useEffect(() => {
     const last = rememberedVault();

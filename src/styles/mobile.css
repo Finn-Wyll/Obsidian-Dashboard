@@ -900,3 +900,39 @@ html.mobile .dialog.settings {
   padding-top: 9px;
   padding-bottom: 9px;
 }
+
+/* Quick capture at the top of the vault */
+.m-jot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 16px 22px;
+  padding: 0 6px 0 14px;
+  height: 50px;
+  border-radius: 12px;
+  background: var(--m-cell, var(--bg-elevated));
+  color: var(--accent);
+}
+
+.m-jot input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 17px;
+}
+
+.m-jot-task {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  color: var(--text-3);
+}
+
+.m-jot-task[aria-pressed="true"] {
+  color: var(--accent);
+}

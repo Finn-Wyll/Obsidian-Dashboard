@@ -7,6 +7,9 @@
 //! - shell out to the official `obsidian` CLI (link-safe rename/move/delete,
 //!   open in Obsidian) and to Obsidian Headless `ob` (Sync), when installed.
 
+#[cfg(desktop)]
+mod capture;
+
 use serde::Serialize;
 use std::{
     fs,
@@ -700,6 +703,8 @@ pub fn run() {
                 // The sidebar shows the desktop through this material, like Finder.
                 let _ = apply_vibrancy(&window, NSVisualEffectMaterial::Sidebar, None, None);
             }
+            #[cfg(desktop)]
+            capture::setup(app)?;
             let _ = app;
             Ok(())
         })
@@ -719,6 +724,8 @@ pub fn run() {
             save_export,
             read_config,
             write_config,
+            #[cfg(desktop)]
+            capture::capture_saved,
             watch_vault,
             tool_status,
             obsidian_cli,

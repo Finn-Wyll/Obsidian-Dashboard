@@ -846,3 +846,28 @@ button.t-card:active {
 :root[data-skin="intoplace"] :is(.t-card, .t-jot) {
   box-shadow: inset 0 0 0 1px rgba(244, 237, 227, 0.05);
 }
+
+/* ------------------------------------------------------------------ app-like viewport */
+
+/* An app doesn't zoom or slide sideways: pinch and double-tap zoom are off
+   (scrolling still works), nothing may be wider than the screen, and text
+   fields are at least 16px so focusing one never zooms the page. */
+html.mobile,
+html.mobile body {
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: pan-x pan-y;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+html.mobile .m-scroll,
+html.mobile .m-sheet-body {
+  overflow-x: hidden;
+}
+
+html.mobile input,
+html.mobile textarea,
+html.mobile select {
+  font-size: max(16px, 1em);
+}

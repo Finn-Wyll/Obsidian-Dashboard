@@ -103,6 +103,7 @@ struct VaultSwitcher: View {
         library.reload()
         focused = (library.current ?? library.lastVault ?? library.vaults.first)?.id ?? Self.addID
         stats = (try? await engine.call("vaultStats", as: [String: VaultStat].self)) ?? [:]
+        PreviewSignal.ready()
       }
       .fileImporter(isPresented: $picking, allowedContentTypes: [.folder]) { result in
         if case .success(let url) = result {

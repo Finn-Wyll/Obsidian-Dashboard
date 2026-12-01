@@ -158,6 +158,7 @@ final class Engine: NSObject, ObservableObject {
       onSearch?(body["q"] as? String ?? "")
     case "shown":
       if let path = body["path"] as? String { onShown?(path) }
+      PreviewSignal.ready()
       #if DEBUG
         if UserDefaults.standard.bool(forKey: "InkwellDump") { dumpLayout() }
       #endif

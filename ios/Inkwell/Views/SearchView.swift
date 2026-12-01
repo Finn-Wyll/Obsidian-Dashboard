@@ -81,6 +81,7 @@ struct SearchView: View {
       if data != nil { try? await Task.sleep(for: .milliseconds(120)) }
       if Task.isCancelled { return }
       if let d = try? await engine.call("search", ["q": nav.searchText], as: SearchData.self) { data = d }
+      if !PreviewSignal.waitsForPage { PreviewSignal.ready() }
     }
   }
 }

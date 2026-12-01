@@ -134,6 +134,7 @@ struct TemplatesScreen: View {
     if let i = try? await engine.call("templatesInfo", as: TemplatesInfo.self) {
       withAnimation(.smooth(duration: 0.25)) { info = i }
     }
+    PreviewSignal.ready()
   }
 
   private func install(_ s: TemplatesInfo.Starter) async {

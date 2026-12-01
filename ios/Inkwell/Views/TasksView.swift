@@ -61,6 +61,7 @@ struct TasksView: View {
     .refreshable { await engine.run("rescan") }
     .task(id: engine.revision) {
       if let d = try? await engine.call("tasks", as: TasksData.self) { data = d }
+      if !PreviewSignal.waitsForPage { PreviewSignal.ready() }
     }
   }
 

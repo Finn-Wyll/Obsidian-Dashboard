@@ -1,0 +1,36 @@
+name: iOS Preview
+
+# Screenshots of the iPhone app in the Simulator with a sample vault, for
+# checking UI changes. On demand only, so builds and releases never wait for
+# it: Actions > iOS Preview > Run workflow (or gh workflow run ios-preview.yml).
+on:
+  workflow_dispatch:
+    inputs:
+      screens:
+        description: "quick (5 screens) or all"
+        default: quick
+        type: choice
+        options: [quick, all]
+
+jobs:
+  preview:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Engine page
+        run: |
+          npm run build:embed
+          rm -rf ios/Resources/web && mkdir -p ios/Resources && cp -R dist-embed ios/Resources/web
+          command -v xcodegen >/dev/null || brew install xcodegen
+      - run: ios/preview.sh "${{ inputs.screens }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Inkwell-iOS-screens
+          path: ios/build/screens/*.png

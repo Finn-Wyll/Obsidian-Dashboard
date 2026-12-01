@@ -88,6 +88,7 @@ struct FolderView: View {
     .refreshable { await engine.run("rescan") }
     .task(id: engine.revision) {
       listing = try? await engine.call("folder", ["path": path], as: FolderListing.self)
+      if !PreviewSignal.waitsForPage { PreviewSignal.ready() }
       templates = (try? await engine.call("templates", as: [TemplateItem].self)) ?? []
     }
     .sheet(item: $moving) { entry in MovePicker(path: entry.path) }

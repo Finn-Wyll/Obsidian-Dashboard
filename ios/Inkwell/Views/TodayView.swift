@@ -110,6 +110,7 @@ struct TodayView: View {
     .refreshable { await engine.run("rescan") }
     .task(id: engine.revision) {
       data = try? await engine.call("today", as: TodayData.self)
+      if !PreviewSignal.waitsForPage && !nav.showVaults { PreviewSignal.ready() }
       templates = (try? await engine.call("templates", as: [TemplateItem].self)) ?? []
     }
     .sheet(isPresented: $settings) { SettingsView() }

@@ -78,12 +78,4 @@ jobs:
           name: release-ios
           path: out/*.ipa
           if-no-files-found: error
-      # Run it in the Simulator with a sample vault and keep screenshots (for
-      # looking at, not a gate: a slow Simulator shouldn't block a release).
-      - run: ios/preview.sh
-        continue-on-error: true
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: Inkwell-iOS-screens
-          path: ios/build/screens/*.png
+      # Simulator screenshots are a separate, on-demand workflow (ios-preview.yml).

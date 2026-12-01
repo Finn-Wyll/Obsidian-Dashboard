@@ -1,0 +1,146 @@
+name: Release
+
+# Publishes the Mac app (.dmg and .zip) and the iPhone/iPad app (.ipa) as a GitHub release.
+# Run it from Actions > Release > Run workflow, or push a tag such as v0.2.0.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (leave empty to use v + the version in tauri.conf.json)"
+        required: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.v.outputs.tag }}
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        run: |
+          version=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          if [ "${{ github.event_name }}" = "push" ]; then tag="${GITHUB_REF_NAME}";
+          elif [ -n "${{ inputs.tag }}" ]; then tag="${{ inputs.tag }}";
+          else tag="v${version}"; fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Releasing $tag (app version $version)"
+
+  macos:
+    needs: version
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      - run: npm test
+      # Universal binary (Apple silicon and Intel), ad-hoc signed.
+      - run: npx tauri build --target universal-apple-darwin
+      - name: Collect
+        run: |
+          mkdir -p out
+          b=src-tauri/target/universal-apple-darwin/release/bundle
+          cp "$b"/dmg/*.dmg "out/Inkwell-${{ needs.version.outputs.version }}-macOS-universal.dmg"
+          ditto -c -k --keepParent "$b/macos/Inkwell.app" "out/Inkwell-${{ needs.version.outputs.version }}-macOS-universal.zip"
+          ls -la out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-macos
+          path: out/*
+          if-no-files-found: error
+
+  ios:
+    needs: version
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      - run: npx tauri ios init --ci
+      # Device build without a signing certificate: an unsigned .ipa that
+      # sideloading tools (AltStore, Sideloadly) sign with your own Apple ID.
+      - run: npx tauri ios build --target aarch64 --no-sign --ci
+      - name: Collect
+        run: |
+          mkdir -p out
+          ipa=$(find src-tauri/gen/apple/build -name "*.ipa" | head -1)
+          test -n "$ipa"
+          cp "$ipa" "out/Inkwell-${{ needs.version.outputs.version }}-iOS-unsigned.ipa"
+          unzip -l "$ipa" | tail -3
+          ls -la out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-ios
+          path: out/*
+          if-no-files-found: error
+
+  publish:
+    needs: [version, macos, ios]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          merge-multiple: true
+          path: out
+      - name: Write release notes
+        run: |
+          cat > notes.md <<'NOTES'
+          ## Downloads
+
+          | File | For |
+          | --- | --- |
+          | `Inkwell-…-macOS-universal.dmg` | Mac (Apple silicon and Intel), macOS 11 or later |
+          | `Inkwell-…-macOS-universal.zip` | Same app, zipped instead of a disk image |
+          | `Inkwell-…-iOS-unsigned.ipa` | iPhone and iPad, iOS 15 or later, for sideloading |
+
+          ### Mac
+          The app isn't notarised by Apple yet, so macOS blocks it on first launch. Open the .dmg, drag Inkwell to Applications, then run this once in Terminal:
+
+          ```
+          xattr -dr com.apple.quarantine /Applications/Inkwell.app
+          ```
+
+          ### iPhone and iPad
+          The .ipa is unsigned, so it can't be installed by tapping it. Install it with a sideloading tool that signs it with your own Apple ID, such as AltStore or Sideloadly. With a free Apple ID the app has to be refreshed every 7 days.
+          NOTES
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.version.outputs.tag }}
+        run: |
+          ls -la out
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" out/* --clobber -R "$GITHUB_REPOSITORY"
+            gh release edit "$TAG" --notes-file notes.md -R "$GITHUB_REPOSITORY"
+          else
+            gh release create "$TAG" out/* --target "$GITHUB_SHA" --title "Inkwell $TAG" --notes-file notes.md -R "$GITHUB_REPOSITORY"
+          fi

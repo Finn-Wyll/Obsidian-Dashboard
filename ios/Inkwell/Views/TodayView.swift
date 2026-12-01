@@ -64,6 +64,7 @@ struct TodayView: View {
             }
             .scrollTargetBehavior(.viewAligned)
             .scrollIndicators(.hidden)
+            .simultaneousGesture(DragGesture(minimumDistance: 1).onChanged { _ in nav.swipeBlockedUntil = Date().addingTimeInterval(0.5) })
             .listRowInsets(EdgeInsets())
             .listRowBackground(Color.clear)
           }

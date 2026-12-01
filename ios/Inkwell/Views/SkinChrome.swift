@@ -263,52 +263,95 @@ struct SkinTabBar: View {
   @Environment(\.theme) private var theme
   @Environment(\.accessibilityReduceMotion) private var still
   let dueCount: Int
-  @Namespace private var lens
 
   private var tabs: [(AppTab, String, Theme.Slot)] {
     [(.today, "Today", .today), (.pages, "Pages", .pages), (.tasks, "Tasks", .tasks)]
   }
 
+  /// While the selector is being dragged: its centre, in the bar's coordinates.
+  @State private var dragX: CGFloat?
+
   var body: some View {
     HStack(spacing: 10) {
-      HStack(spacing: 2) {
-        ForEach(tabs, id: \.0) { tab, title, slot in
-          Button {
-            nav.selection.wrappedValue = tab
-          } label: {
-            VStack(spacing: 3) {
-              Image(systemName: theme.icon(slot))
-                .font(.system(size: 19, weight: theme.skin == "levelup" ? .heavy : .medium))
-                .symbolVariant(nav.tab == tab ? .fill : .none)
-                .overlay(alignment: .topTrailing) {
-                  if tab == .tasks && dueCount > 0 {
-                    Text("\(dueCount)")
-                      .font(.system(size: 11, weight: .bold, design: theme.design))
-                      .foregroundStyle(theme.accentText)
-                      .padding(.horizontal, 5)
-                      .frame(minWidth: 17, minHeight: 17)
-                      .background(theme.accent, in: badgeShape)
-                      .offset(x: 11, y: -7)
-                  }
-                }
-              Text(theme.title(title))
-                .font(.system(size: 10.5, weight: .semibold, design: theme.design))
-                .tracking(theme.skin == "redline" ? 1 : 0)
-            }
-            .foregroundStyle(nav.tab == tab ? selectedInk : theme.text2)
-            .frame(maxWidth: .infinity)
-            .frame(height: 52)
-            .background {
-              if nav.tab == tab { lensView.matchedGeometryEffect(id: "lens", in: lens) }
-            }
-            .contentShape(Rectangle())
+      GeometryReader { geo in
+        let inner = geo.size.width - 10
+        let slot = inner / CGFloat(tabs.count)
+        let selected = tabs.firstIndex { $0.0 == nav.tab }
+        let hovered = dragX.map { min(max(Int($0 / slot), 0), tabs.count - 1) }
+        ZStack(alignment: .leading) {
+          // The selector: sits under the current tab, or follows the finger.
+          if let x = lensX(selected: selected, slot: slot, inner: inner) {
+            lensView
+              .frame(width: slot, height: 52)
+              .scaleEffect(dragX == nil ? 1 : 1.08)
+              .offset(x: x)
           }
-          .buttonStyle(TabPress())
-          .accessibilityLabel(title)
-          .accessibilityAddTraits(nav.tab == tab ? .isSelected : [])
+          HStack(spacing: 0) {
+            ForEach(Array(tabs.enumerated()), id: \.offset) { i, item in
+              let tab = item.0
+              let title = item.1
+              let slotIcon = item.2
+              let lit = hovered.map { $0 == i } ?? (nav.tab == tab)
+              Button {
+                nav.selection.wrappedValue = tab
+              } label: {
+                VStack(spacing: 3) {
+                  Image(systemName: theme.icon(slotIcon))
+                    .font(.system(size: 19, weight: theme.skin == "levelup" ? .heavy : .medium))
+                    .symbolVariant(lit ? .fill : .none)
+                    .overlay(alignment: .topTrailing) {
+                      if tab == .tasks && dueCount > 0 {
+                        Text("\(dueCount)")
+                          .font(.system(size: 11, weight: .bold, design: theme.design))
+                          .foregroundStyle(theme.accentText)
+                          .padding(.horizontal, 5)
+                          .frame(minWidth: 17, minHeight: 17)
+                          .background(theme.accent, in: badgeShape)
+                          .offset(x: 11, y: -7)
+                      }
+                    }
+                  Text(theme.title(title))
+                    .font(.system(size: 10.5, weight: .semibold, design: theme.design))
+                    .tracking(theme.skin == "redline" ? 1 : 0)
+                }
+                .foregroundStyle(lit ? selectedInk : theme.text2)
+                .frame(width: slot, height: 52)
+                .contentShape(Rectangle())
+              }
+              .buttonStyle(TabPress())
+              .accessibilityLabel(title)
+              .accessibilityAddTraits(nav.tab == tab ? .isSelected : [])
+            }
+          }
+        }
+        .padding(5)
+        .contentShape(Rectangle())
+        // Drag the selector across the bar like the system one: it follows
+        // the finger, and letting go on a tab selects it.
+        .gesture(
+          DragGesture(minimumDistance: 6, coordinateSpace: .local)
+            .onChanged { g in
+              let x = min(max(g.location.x - 5, slot / 2), inner - slot / 2)
+              if dragX == nil {
+                withAnimation(.spring(duration: 0.25, bounce: 0.2)) { dragX = x }
+              } else {
+                dragX = x
+              }
+            }
+            .onEnded { g in
+              let x = min(max(g.location.x - 5, 0), inner - 1)
+              let i = min(max(Int(x / slot), 0), tabs.count - 1)
+              withAnimation(still ? .none : .spring(duration: 0.38, bounce: theme.skin == "glam" ? 0.3 : 0.18)) {
+                dragX = nil
+                nav.selection.wrappedValue = tabs[i].0
+              }
+            }
+        )
+        .onChange(of: hovered) { _, now in
+          if now != nil { UISelectionFeedbackGenerator().selectionChanged() }
         }
       }
-      .padding(5)
+      .frame(height: 62)
       .background { barShape(wide: true) }
 
       Button {
@@ -333,6 +376,13 @@ struct SkinTabBar: View {
     .padding(.bottom, 6)
     .animation(still ? .none : .spring(duration: 0.38, bounce: theme.skin == "glam" ? 0.3 : 0.18), value: nav.tab)
     .sensoryFeedback(.selection, trigger: nav.tab)
+  }
+
+  /// Where the selector sits: under the dragging finger, else the current tab.
+  private func lensX(selected: Int?, slot: CGFloat, inner: CGFloat) -> CGFloat? {
+    if let dragX { return dragX - slot / 2 }
+    guard let selected else { return nil }
+    return CGFloat(selected) * slot
   }
 
   private var selectedInk: Color {

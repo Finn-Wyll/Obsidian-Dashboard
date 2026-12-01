@@ -95,14 +95,25 @@ function PageHost({ path, seq }: { path: string; seq: number }) {
   const [editor, setEditor] = useState<Editor | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const note = useVault((s) => s.notes[path]);
+  // The app keeps this screen covered until the page is ready, so build the
+  // real editor straight away (no read-only preview first): the page then
+  // appears fully rendered instead of flashing its Markdown.
+  const needsEditor = !!note && /\.md$/i.test(path);
   useEffect(() => {
     scrollRef.current?.scrollTo(0, 0);
-    nativeEvent({ type: "shown", path });
-  }, [path, seq]);
+    if (needsEditor && !editor) return;
+    // Two frames so the editor's first layout has painted.
+    const id = requestAnimationFrame(() => requestAnimationFrame(() => nativeEvent({ type: "shown", path })));
+    const fallback = window.setTimeout(() => nativeEvent({ type: "shown", path }), 120);
+    return () => {
+      cancelAnimationFrame(id);
+      window.clearTimeout(fallback);
+    };
+  }, [path, seq, editor, needsEditor]);
   return (
     <section className="m-screen m-page-screen e-page">
       <div className="m-scroll" ref={scrollRef}>
-        {note ? <NotePage key={path} path={path} mobile deferEditor editorOut={setEditor} /> : <div className="e-missing">This page is no longer in the vault.</div>}
+        {note ? <NotePage key={path} path={path} mobile editorOut={setEditor} /> : <div className="e-missing">This page is no longer in the vault.</div>}
       </div>
       <BlockDrag editor={editor} scrollRef={scrollRef} />
       <KeyboardToolbar editor={editor} />

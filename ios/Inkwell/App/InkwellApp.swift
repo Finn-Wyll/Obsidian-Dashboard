@@ -42,6 +42,20 @@ final class Navigator: ObservableObject {
   @Published var searchText = ""
   /// The vault switcher (Today's vault button).
   @Published var showVaults = false
+  /// Something that scrolls sideways (Today's recent pages) is being dragged:
+  /// a sideways swipe there scrolls it instead of switching tabs.
+  var swipeBlockedUntil = Date.distantPast
+
+  private static let order: [AppTab] = [.today, .pages, .tasks, .search]
+
+  /// Swipe left or right on a screen: the next or previous tab.
+  func swipeTab(_ step: Int) {
+    guard let i = Self.order.firstIndex(of: tab) else { return }
+    let j = i + step
+    guard Self.order.indices.contains(j) else { return }
+    UISelectionFeedbackGenerator().selectionChanged()
+    tab = Self.order[j]
+  }
 
   init() {
     Engine.shared.onOpen = { [weak self] path in self?.push(.page(path)) }
@@ -148,23 +162,23 @@ struct MainTabs: View {
     TabView(selection: nav.selection) {
       Tab(theme.title("Today"), systemImage: theme.icon(.today), value: AppTab.today) {
         NavigationStack(path: nav.stack(.today)) {
-          TodayView().skinTabRoot().routes()
+          TodayView().skinTabRoot().tabSwipe().routes()
         }
       }
       Tab(theme.title("Pages"), systemImage: theme.icon(.pages), value: AppTab.pages) {
         NavigationStack(path: nav.stack(.pages)) {
-          FolderView(path: "").skinTabRoot().routes()
+          FolderView(path: "").skinTabRoot().tabSwipe(edgesOnly: true).routes()
         }
       }
       Tab(theme.title("Tasks"), systemImage: theme.icon(.tasks), value: AppTab.tasks) {
         NavigationStack(path: nav.stack(.tasks)) {
-          TasksView().skinTabRoot().routes()
+          TasksView().skinTabRoot().tabSwipe().routes()
         }
       }
       .badge(dueCount)
       Tab(value: AppTab.search, role: .search) {
         NavigationStack(path: nav.stack(.search)) {
-          SearchView().skinTabRoot().routes()
+          SearchView().skinTabRoot().tabSwipe().routes()
         }
       }
     }
@@ -201,7 +215,36 @@ private struct SkinTabRoot: ViewModifier {
   }
 }
 
+/// Swipe sideways on a tab's first screen to move to the next or previous tab.
+/// Where rows have their own swipe actions (Pages), the swipe starts at an edge.
+private struct TabSwipe: ViewModifier {
+  @EnvironmentObject private var nav: Navigator
+  let edgesOnly: Bool
+  @State private var width: CGFloat = 400
+
+  func body(content: Content) -> some View {
+    content
+      .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+      .simultaneousGesture(
+        DragGesture(minimumDistance: 24)
+          .onEnded { g in
+            let dx = g.translation.width
+            let dy = g.translation.height
+            let flick = g.predictedEndTranslation.width
+            guard abs(dx) > abs(dy) * 2, abs(dx) > 70 || abs(flick) > 180, Date() > nav.swipeBlockedUntil else { return }
+            if edgesOnly {
+              let x = g.startLocation.x
+              guard x < 36 || x > width - 36 else { return }
+            }
+            nav.swipeTab(dx < 0 ? 1 : -1)
+          }
+      )
+  }
+}
+
 extension View {
+  func tabSwipe(edgesOnly: Bool = false) -> some View { modifier(TabSwipe(edgesOnly: edgesOnly)) }
+
   /// A tab's screen: with a skin, the skin's own tab bar replaces the system one.
   func skinTabRoot() -> some View { modifier(SkinTabRoot()) }
 }

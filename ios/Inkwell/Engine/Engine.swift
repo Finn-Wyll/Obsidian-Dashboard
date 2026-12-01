@@ -130,6 +130,9 @@ final class Engine: NSObject, ObservableObject {
       onSearch?(body["q"] as? String ?? "")
     case "shown":
       if let path = body["path"] as? String { onShown?(path) }
+      #if DEBUG
+        if UserDefaults.standard.bool(forKey: "InkwellDump") { dumpLayout() }
+      #endif
     case "moved":
       if let from = body["from"] as? String, let to = body["to"] as? String { onMoved?(from, to) }
     case "toast":
@@ -146,6 +149,29 @@ final class Engine: NSObject, ObservableObject {
     }
   }
 }
+
+#if DEBUG
+  extension Engine {
+    /// Screenshot runs: write the page's layout to Documents/layout.json.
+    fileprivate func dumpLayout() {
+      Task {
+        try? await Task.sleep(for: .seconds(3))
+        let js = """
+          return JSON.stringify({
+            inner: [innerWidth, innerHeight], vv: [visualViewport.width, visualViewport.height, visualViewport.offsetTop],
+            frame: [\(Int(webView.frame.width)), \(Int(webView.frame.height))],
+            blocks: [...document.querySelectorAll('.page > *, .note-editor .bn-block-outer, .props, .static-body')].slice(0, 14)
+              .map(e => [e.className.slice(0, 40), Math.round(e.getBoundingClientRect().top), Math.round(e.getBoundingClientRect().height)])
+          })
+          """
+        if let out = try? await webView.callAsyncJavaScript(js, arguments: [:], in: nil, contentWorld: .page) as? String {
+          let url = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("layout.json")
+          try? Data(out.utf8).write(to: url)
+        }
+      }
+    }
+  }
+#endif
 
 extension Engine: WKNavigationDelegate {
   /// Web links open in Safari; the engine page itself never navigates away.

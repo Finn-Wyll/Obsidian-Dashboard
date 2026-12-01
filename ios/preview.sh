@@ -42,4 +42,5 @@ shot 4-tasks -InkwellTab tasks
 shot 5-search -InkwellTab search
 shot 6-graph -InkwellTab pages -InkwellOpen graph
 xcrun simctl ui "$device" appearance dark
-shot 7-page-dark -InkwellTab pages -InkwellOpen "Projects/Garden redesign.md"
+shot 7-page-dark -InkwellTab pages -InkwellOpen "Projects/Garden redesign.md" -InkwellDump YES
+cat "$data/Documents/layout.json" || true; echo

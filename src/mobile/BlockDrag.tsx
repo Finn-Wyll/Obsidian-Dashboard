@@ -60,21 +60,39 @@ export function BlockDrag({ editor, scrollRef }: { editor: Editor | null; scroll
   const [grip, setGrip] = useState<{ top: number; height: number; id: string } | null>(null);
   const [pressed, setPressed] = useState(false);
   const drag = useRef<Drag | null>(null);
+  const remeasure = useRef(() => {});
 
   // Keep the grip beside the block that has the caret.
   useEffect(() => {
     if (!editor) return;
-    const place = () => {
+    // Measuring forces layout, so only do it when the caret moves to another
+    // block (or the page resizes), and at most once per frame. Typing within a
+    // block costs nothing here.
+    let lastId = "";
+    let raf = 0;
+    const schedule = (force = false) => {
+      if (force) lastId = "";
+      if (!raf) raf = requestAnimationFrame(measure);
+    };
+    const place = () => schedule();
+    remeasure.current = () => schedule(true);
+    const measure = () => {
+      raf = 0;
       if (drag.current) return;
       const scroller = scrollRef.current;
       const editing = !!document.activeElement?.closest?.(".bn-editor");
-      if (!scroller || !editing) return setGrip(null);
+      if (!scroller || !editing) {
+        lastId = "";
+        return setGrip(null);
+      }
       let block: { id: string } | undefined;
       try {
         block = editor.getTextCursorPosition().block as { id: string };
       } catch {
         return setGrip(null);
       }
+      if (block.id === lastId) return;
+      lastId = block.id;
       const el = scroller.querySelector<HTMLElement>(`.bn-block-outer[data-id="${block.id}"]`);
       if (!el) return setGrip(null);
       const content = el.querySelector<HTMLElement>(":scope > .bn-block > .bn-block-content") ?? el;
@@ -83,15 +101,16 @@ export function BlockDrag({ editor, scrollRef }: { editor: Editor | null; scroll
       setGrip({ top: r.top - s.top + scroller.scrollTop, height: Math.min(r.height, 44), id: block.id });
     };
     const offSel = editor.onSelectionChange(place);
-    const offChange = editor.onChange(place);
+    const offChange = () => {};
     document.addEventListener("focusin", place);
     const blur = () => setTimeout(place, 0);
     document.addEventListener("focusout", blur);
-    const ro = new ResizeObserver(place);
+    const ro = new ResizeObserver(() => schedule(true));
     if (scrollRef.current) ro.observe(scrollRef.current);
     return () => {
       offSel?.();
       offChange?.();
+      cancelAnimationFrame(raf);
       document.removeEventListener("focusin", place);
       document.removeEventListener("focusout", blur);
       ro.disconnect();
@@ -248,6 +267,7 @@ export function BlockDrag({ editor, scrollRef }: { editor: Editor | null; scroll
         /* block may have been re-created */
       }
       tick();
+      remeasure.current();
     };
     if (prefersReducedMotion()) return commit();
     // Settle into the slot, continuing at the finger's speed, and set down.

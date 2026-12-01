@@ -36,6 +36,16 @@ export function taskLabel(text: string) {
     .trim();
 }
 
+const cache = new Map<string, { content: string; tasks: Task[] }>();
+/** Tasks in a page, re-parsed only when that page's text changes. */
+export function tasksOf(path: string, content: string): Task[] {
+  const hit = cache.get(path);
+  if (hit && hit.content === content) return hit.tasks;
+  const tasks = content.includes("[") ? parseTasks(path, content) : [];
+  cache.set(path, { content, tasks });
+  return tasks;
+}
+
 export function parseTasks(path: string, content: string): Task[] {
   const { raw } = splitFrontmatter(content);
   const lines = content.split("\n");

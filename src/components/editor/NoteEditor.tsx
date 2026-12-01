@@ -54,7 +54,7 @@ export function NoteEditor({
   path: string;
   blocks: Block[];
   /** Called with the body as Markdown whenever the document changes. */
-  onChange: (markdown: string) => void;
+  onChange: (getMarkdown: () => string) => void;
   editorRef?: React.MutableRefObject<Editor | null>;
   /** Phone layout: no drag handles or floating toolbar; the keyboard toolbar replaces them. */
   mobile?: boolean;
@@ -79,9 +79,10 @@ export function NoteEditor({
   changeRef.current = onChange;
 
   useEffect(() => {
-    return editor.onChange(() => {
-      changeRef.current(serializeBody(editor.document as unknown as Block[]));
-    });
+    // Cheap per keystroke: hand over a way to get the Markdown, and only build
+    // it when the page actually saves (a long page takes a while to serialize).
+    const get = () => serializeBody(editor.document as unknown as Block[]);
+    return editor.onChange(() => changeRef.current(get));
   }, [editor]);
 
   const slashItems = useMemo(() => getSlashItems(editor), [editor]);

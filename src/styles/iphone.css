@@ -1,0 +1,848 @@
+/*
+ * The iPhone app (iOS 26 language).
+ *
+ * - Floating glass chrome: a tab bar pill and round nav buttons that sit over
+ *   the content rather than taking a strip of the screen. "Glass" here is a web
+ *   approximation of Apple's Liquid Glass (backdrop blur, a light-catching top
+ *   edge, soft shadow); the real material only exists natively.
+ * - One corner scale, taken from the skin: cards and groups use --m-r, buttons
+ *   and the tab bar are fully round.
+ * - Feedback on touch-down, transforms and opacity only.
+ */
+
+:root {
+  --m-r: calc(var(--r-lg, 12px) + 8px);
+  --m-glass-bg: rgba(250, 250, 252, 0.66);
+  --m-glass-line: rgba(255, 255, 255, 0.75);
+  --m-glass-shadow: 0 10px 30px rgba(28, 28, 40, 0.12), 0 1px 3px rgba(28, 28, 40, 0.08);
+  --m-card-shadow: 0 1px 2px rgba(28, 28, 40, 0.04);
+  --m-tabbar-h: 62px;
+  --m-tabbar-gap: calc(10px + var(--m-safe-bottom));
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --m-glass-bg: rgba(44, 44, 48, 0.58);
+    --m-glass-line: rgba(255, 255, 255, 0.14);
+    --m-glass-shadow: 0 10px 34px rgba(0, 0, 0, 0.45), 0 1px 3px rgba(0, 0, 0, 0.4);
+    --m-card-shadow: none;
+  }
+}
+
+:root[data-theme="dark"] {
+  --m-glass-bg: rgba(44, 44, 48, 0.58);
+  --m-glass-line: rgba(255, 255, 255, 0.14);
+  --m-glass-shadow: 0 10px 34px rgba(0, 0, 0, 0.45), 0 1px 3px rgba(0, 0, 0, 0.4);
+  --m-card-shadow: none;
+}
+
+/* ------------------------------------------------------------------ glass */
+
+.m-glass {
+  background: var(--m-glass-bg);
+  -webkit-backdrop-filter: blur(22px) saturate(185%);
+  backdrop-filter: blur(22px) saturate(185%);
+  box-shadow:
+    inset 0 0.5px 0 var(--m-glass-line),
+    inset 0 0 0 0.5px rgba(127, 127, 140, 0.16),
+    var(--m-glass-shadow);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .m-glass {
+    background: var(--m-cell);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+.m-glass-btn {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 999px;
+  color: var(--text);
+  transition: transform 160ms cubic-bezier(0.3, 0.9, 0.3, 1);
+}
+
+.m-glass-btn:active,
+.m-back:active,
+.m-vault-btn:active {
+  transform: scale(0.9);
+  transition-duration: 60ms;
+}
+
+/* ------------------------------------------------------------------ shell and tabs */
+
+.m-shell {
+  position: absolute;
+  inset: 0;
+}
+
+.m-tabview {
+  position: absolute;
+  inset: 0;
+}
+
+.m-tabbar {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: var(--m-tabbar-gap);
+  z-index: 40;
+  display: flex;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.m-tabbar > * {
+  pointer-events: auto;
+}
+
+.m-tabbar-pill {
+  position: relative;
+  flex: 1;
+  display: flex;
+  height: var(--m-tabbar-h);
+  padding: 4px;
+  border-radius: 999px;
+}
+
+.m-tab-lens {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 13%, transparent);
+  box-shadow: inset 0 0.5px 0 var(--m-glass-line);
+  pointer-events: none;
+}
+
+.m-tab {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border-radius: 999px;
+  color: var(--text-2);
+  transition: transform 160ms cubic-bezier(0.3, 0.9, 0.3, 1), color 160ms ease-out;
+}
+
+.m-tab:active {
+  transform: scale(0.92);
+  transition-duration: 60ms;
+}
+
+.m-tab[aria-selected="true"] {
+  color: var(--accent);
+}
+
+.m-tab-icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+.m-tab-label {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.m-tab-badge {
+  position: absolute;
+  top: -5px;
+  left: 16px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 5px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 700;
+  color: #fff;
+  background: var(--danger, #e5484d);
+  box-shadow: 0 0 0 2px var(--m-cell);
+}
+
+.m-tabbar-search {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--m-tabbar-h);
+  height: var(--m-tabbar-h);
+  border-radius: 999px;
+  color: var(--text-2);
+  transition: transform 160ms cubic-bezier(0.3, 0.9, 0.3, 1), color 160ms ease-out;
+}
+
+.m-tabbar-search:active {
+  transform: scale(0.9);
+  transition-duration: 60ms;
+}
+
+.m-tabbar-search[aria-selected="true"] {
+  color: var(--accent);
+}
+
+/* Room for the floating tab bar at the end of each tab's list. */
+.m-tab-spacer {
+  height: calc(var(--m-tabbar-h) + var(--m-tabbar-gap) + 12px);
+}
+
+.m-shell .m-scroll {
+  padding-bottom: 0;
+}
+
+.m-shell .m-page-screen .m-scroll {
+  padding-bottom: calc(120px + var(--m-safe-bottom));
+}
+
+/* ------------------------------------------------------------------ navigation bar */
+
+.m-shell .m-navbar {
+  height: calc(54px + var(--m-safe-top));
+  padding-inline: 14px;
+  background: transparent !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  pointer-events: none;
+}
+
+.m-shell .m-navbar > * {
+  pointer-events: auto;
+}
+
+/* Scroll edge: a soft frosted fade where content runs under the floating buttons. */
+.m-shell .m-navbar::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 -18px;
+  z-index: -1;
+  background: linear-gradient(var(--m-screen-bg, var(--m-bg)) 30%, color-mix(in srgb, var(--m-screen-bg, var(--m-bg)) 70%, transparent) 70%, transparent);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  -webkit-mask-image: linear-gradient(black 55%, transparent);
+  mask-image: linear-gradient(black 55%, transparent);
+  opacity: 0;
+  transition: opacity 220ms ease-out;
+  pointer-events: none;
+}
+
+.m-shell .m-screen[data-scrolled="true"] .m-navbar::before {
+  opacity: 1;
+}
+
+.m-shell .m-nav-right {
+  gap: 10px;
+}
+
+.m-shell .m-back {
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  color: var(--text);
+  transition: transform 160ms cubic-bezier(0.3, 0.9, 0.3, 1);
+}
+
+.m-shell .m-nav-title {
+  font-weight: 650;
+}
+
+.m-shell .m-scroll {
+  padding-top: calc(54px + var(--m-safe-top));
+}
+
+.m-shell .m-large-title {
+  margin: 6px 20px 4px;
+  font-size: 34px;
+  line-height: 1.1;
+  letter-spacing: -0.024em;
+}
+
+/* Vault switcher on Today */
+.m-vault-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 42px;
+  max-width: 62vw;
+  padding: 0 14px 0 6px;
+  border-radius: 999px;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+  transition: transform 160ms cubic-bezier(0.3, 0.9, 0.3, 1);
+}
+
+.m-vault-mono {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-text, #fff);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.m-vault-mono.small {
+  width: 28px;
+  height: 28px;
+  margin-right: 12px;
+}
+
+.m-vault-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.m-accent {
+  color: var(--accent);
+}
+
+.m-sheet-sub {
+  margin: -6px 20px 14px;
+  color: var(--text-2);
+  font-size: 15px;
+}
+
+/* ------------------------------------------------------------------ Today */
+
+.t-date {
+  margin: 0 20px 18px;
+  font-size: 17px;
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+.t-card {
+  display: block;
+  width: calc(100% - 32px);
+  margin: 0 16px;
+  border-radius: var(--m-r);
+  background: var(--m-cell);
+  box-shadow: var(--m-card-shadow);
+  text-align: left;
+  color: var(--text);
+}
+
+button.t-card {
+  transition: transform 180ms cubic-bezier(0.3, 0.9, 0.3, 1);
+}
+
+button.t-card:active {
+  transform: scale(0.975);
+  transition-duration: 70ms;
+}
+
+.t-jot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 16px 14px;
+  height: 54px;
+  padding: 0 6px 0 16px;
+  border-radius: var(--m-r);
+  background: var(--m-cell);
+  box-shadow: var(--m-card-shadow);
+}
+
+.t-jot:focus-within {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.t-jot-icon {
+  flex: none;
+  color: var(--accent);
+}
+
+.t-jot input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 17px;
+}
+
+.t-jot[data-sent="true"] input::placeholder {
+  color: #30a46c;
+}
+
+.t-jot-task {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 999px;
+  color: var(--text-3);
+}
+
+.t-jot-task[aria-pressed="true"] {
+  color: var(--accent);
+}
+
+.t-daily {
+  padding: 16px 16px 18px;
+}
+
+.t-daily-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 17px;
+  font-weight: 650;
+}
+
+.t-daily-head svg:first-child {
+  color: var(--accent);
+}
+
+.t-chevron {
+  margin-left: auto;
+  color: var(--text-3);
+}
+
+.t-daily-body {
+  white-space: pre-line;
+  display: -webkit-box;
+  margin-top: 8px;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--text);
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.t-daily-body[data-empty] {
+  color: var(--text-2);
+}
+
+.t-section {
+  margin-top: 28px;
+}
+
+.t-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 0 20px 10px;
+}
+
+.t-section-head h2 {
+  margin: 0;
+  font: 700 21px/1.2 var(--font-display);
+  letter-spacing: -0.015em;
+}
+
+.t-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--accent);
+}
+
+.t-due {
+  padding: 4px 0;
+}
+
+.t-due-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 16px;
+}
+
+.t-due-row + .t-due-row {
+  box-shadow: inset 50px 0.5px 0 -49.5px var(--m-separator);
+}
+
+.t-check {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin-top: 1px;
+  padding: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  box-shadow: inset 0 0 0 1.6px var(--text-3);
+  transition: background-color 160ms ease-out, box-shadow 160ms ease-out, transform 120ms ease-out;
+}
+
+.t-check:active {
+  transform: scale(0.88);
+}
+
+.t-check svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 16;
+  stroke-dashoffset: 16;
+  transition: stroke-dashoffset 260ms cubic-bezier(0.3, 0.9, 0.3, 1) 40ms;
+}
+
+.t-due-row[data-done="true"] .t-check {
+  background: var(--accent);
+  box-shadow: none;
+}
+
+.t-due-row[data-done="true"] .t-check svg {
+  stroke-dashoffset: 0;
+}
+
+.t-due-text {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+  text-align: left;
+  font-size: 16px;
+  line-height: 1.35;
+  color: var(--text);
+}
+
+.t-due-row[data-done="true"] .t-due-text span {
+  color: var(--text-3);
+  text-decoration: line-through;
+}
+
+.t-due-text small {
+  font-size: 13px;
+  color: var(--text-3);
+}
+
+.t-due-text small[data-overdue="true"] {
+  color: var(--danger, #e5484d);
+}
+
+.t-rail {
+  display: flex;
+  gap: 12px;
+  padding: 2px 16px 6px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: 16px;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+
+.t-rail::-webkit-scrollbar {
+  display: none;
+}
+
+.t-rail-card {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  width: 172px;
+  height: 156px;
+  margin: 0;
+  padding: 14px 14px 12px;
+  scroll-snap-align: start;
+}
+
+.t-rail-title {
+  display: -webkit-box;
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 1.25;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.t-rail-text {
+  display: -webkit-box;
+  margin-top: 6px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--text-2);
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.t-rail-date {
+  margin-top: auto;
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+.t-list {
+  padding: 2px 0;
+}
+
+.t-list-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 50px;
+  padding: 0 16px;
+  text-align: left;
+  font-size: 17px;
+  color: var(--text);
+}
+
+.t-list-row:active {
+  background: var(--m-pressed);
+}
+
+.t-list-row + .t-list-row {
+  box-shadow: inset 47px 0.5px 0 -46.5px var(--m-separator);
+}
+
+.t-list-icon {
+  color: var(--accent);
+}
+
+/* ------------------------------------------------------------------ Pages */
+
+.m-shell .m-search-field {
+  height: 40px;
+  margin: 8px 16px 4px;
+  border-radius: 12px;
+  font-size: 17px;
+}
+
+.m-count {
+  margin: 10px 20px 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-3);
+}
+
+.m-shell .m-group {
+  border-radius: var(--m-r);
+  box-shadow: var(--m-card-shadow);
+}
+
+.m-shell .m-row-title {
+  font-weight: 550;
+}
+
+/* Quick actions at the top of a page's action sheet */
+.m-quick {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0 16px 18px;
+}
+
+.m-quick button {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 12px 4px 10px;
+  border-radius: var(--m-r);
+  background: var(--m-cell);
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 500;
+  transition: transform 160ms cubic-bezier(0.3, 0.9, 0.3, 1);
+}
+
+.m-quick button svg {
+  color: var(--accent);
+}
+
+.m-quick button:active {
+  transform: scale(0.94);
+  transition-duration: 60ms;
+}
+
+/* ------------------------------------------------------------------ Page */
+
+.m-shell .m-page-screen {
+  --m-screen-bg: var(--bg);
+}
+
+.m-shell .m-page-screen .page {
+  padding-top: 10px;
+}
+
+.m-shell .m-page-screen .page-title {
+  font-size: 31px;
+  line-height: 1.15;
+  letter-spacing: -0.022em;
+}
+
+/* While the editor is being built: the same page, read-only, in the editor's type. */
+.static-body {
+  padding: 3px 0 0;
+  font-size: 17px;
+  line-height: 1.55;
+  color: var(--text);
+  outline: none;
+  overflow-wrap: anywhere;
+}
+
+.static-body > * {
+  margin: 0 0 6px;
+}
+
+.static-body h1,
+.static-body h2,
+.static-body h3 {
+  margin: 20px 0 6px;
+  font-family: var(--font-display);
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+}
+
+.static-body h1 {
+  font-size: 1.75em;
+}
+
+.static-body h2 {
+  font-size: 1.4em;
+}
+
+.static-body h3 {
+  font-size: 1.18em;
+}
+
+.static-body ul,
+.static-body ol {
+  padding-left: 1.4em;
+}
+
+.static-body li {
+  margin: 2px 0;
+}
+
+.static-body blockquote {
+  margin: 8px 0;
+  padding: 12px 14px;
+  border-radius: var(--r-md, 10px);
+  background: var(--bg-callout, var(--bg-subtle));
+}
+
+.static-body blockquote > :last-child {
+  margin-bottom: 0;
+}
+
+.static-body pre {
+  padding: 12px 14px;
+  border-radius: var(--r-md, 10px);
+  background: var(--bg-code);
+  font: 14px/1.5 var(--font-mono);
+  overflow-x: auto;
+}
+
+.static-body table {
+  border-collapse: collapse;
+  font-size: 15px;
+}
+
+.static-body td,
+.static-body th {
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+}
+
+/* ------------------------------------------------------------------ Search and Tasks */
+
+.m-shell .m-search .m-search-bar {
+  margin: 8px 16px 14px;
+  height: 42px;
+  border-radius: 12px;
+}
+
+.m-shell .m-tasks-screen .tasks-view {
+  padding-top: 6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .m-glass-btn,
+  .m-tab,
+  .m-tabbar-search,
+  button.t-card,
+  .m-quick button,
+  .t-check,
+  .t-check svg {
+    transition: none;
+  }
+}
+
+/* ------------------------------------------------------------------ skins on iPhone */
+
+/* Level Up: ink-outlined comic panels instead of glass. */
+:root[data-skin="levelup"] :is(.t-card, .t-jot, .m-quick button) {
+  border: 2px solid var(--ink);
+  box-shadow: 4px 4px 0 var(--ink);
+}
+
+:root[data-skin="levelup"] :is(.m-tabbar-pill, .m-tabbar-search, .m-glass-btn, .m-back, .m-vault-btn) {
+  background: #fff;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border: 2px solid var(--ink);
+  box-shadow: 3px 3px 0 var(--ink);
+}
+
+:root[data-skin="levelup"] .m-tab-lens {
+  background: var(--bg-active);
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+
+:root[data-skin="levelup"] .m-tab[aria-selected="true"],
+:root[data-skin="levelup"] .m-tabbar-search[aria-selected="true"] {
+  color: var(--ink);
+}
+
+/* Redline: hard HUD corners. */
+:root[data-skin="redline"] :is(.t-card, .t-jot, .m-quick button) {
+  border-radius: 0;
+  box-shadow: inset 0 0 0 1px var(--border);
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px));
+}
+
+:root[data-skin="redline"] :is(.m-tabbar-pill, .m-tabbar-search, .m-tab-lens, .m-tab, .m-glass-btn, .m-back, .m-vault-btn, .m-vault-mono) {
+  border-radius: 2px;
+}
+
+:root[data-skin="redline"] .m-tabbar-pill {
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
+}
+
+:root[data-skin="redline"] .m-tab-lens {
+  background: rgba(255, 42, 61, 0.16);
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+/* Narrow screens: the H2 plate's section index needs less room. */
+:root.mobile[data-skin="redline"] .note-editor [data-content-type="heading"][data-level="2"] .bn-inline-content {
+  padding-right: 2.4em;
+  font-size: 0.9em;
+  letter-spacing: 0.01em;
+}
+
+/* Into Place: warm cards with a faint edge, like the lists. */
+:root[data-skin="intoplace"] :is(.t-card, .t-jot) {
+  box-shadow: inset 0 0 0 1px rgba(244, 237, 227, 0.05);
+}

@@ -1,6 +1,8 @@
 import { FindBar } from "./FindBar";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { parseNote, serializeBody, stringifyProperties, type Properties } from "../lib/markdown/note";
+import { parseProperties, serializeBody, splitFrontmatter, stringifyProperties, type Properties } from "../lib/markdown/note";
+import { markdownToBlocks } from "../lib/markdown/parse";
+import { StaticBody } from "./StaticBody";
 import { useVault } from "../lib/vault/store";
 import { play } from "../lib/skins/registry";
 import { NoteEditor } from "./editor/NoteEditor";
@@ -23,12 +25,19 @@ export function NotePage({
   mobile = false,
   editorOut,
   active = true,
+  deferEditor = false,
 }: {
   path: string;
   mobile?: boolean;
   editorOut?: (e: Editor | null) => void;
   /** In a split, only the side being edited listens for ⌘F. */
   active?: boolean;
+  /**
+   * Phone: show the page at once (title, properties and a light read-only
+   * rendering) and build the editor, the expensive part, once the screen has
+   * finished sliding in, or as soon as the page is touched.
+   */
+  deferEditor?: boolean;
 }) {
   const note = useVault((s) => s.notes[path]);
   const external = useVault((s) => s.externalVersion[path] ?? 0);
@@ -37,13 +46,36 @@ export function NotePage({
 
   // Parse once per open (and again when the file changes outside the app).
   // A rename keeps this component (and the editor) alive; only re-parse for outside edits.
-  const parsed = useMemo(() => (note ? parseNote(note.content) : null), [external, note === undefined]); // eslint-disable-line react-hooks/exhaustive-deps
-  const baseline = useMemo(() => (parsed ? serializeBody(parsed.blocks) : ""), [parsed]);
+  // Frontmatter and body are cheap to split; turning the body into editor blocks
+  // is not, so that waits until the editor is actually built.
+  const parsed = useMemo(() => {
+    if (!note) return null;
+    const { raw, body } = splitFrontmatter(note.content);
+    const { properties, invalid } = parseProperties(raw);
+    return { frontmatterRaw: raw, properties, frontmatterInvalid: invalid, body };
+  }, [external, note === undefined]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [editorReady, setEditorReady] = useState(!deferEditor);
+  useEffect(() => {
+    if (editorReady) return;
+    const t = window.setTimeout(() => setEditorReady(true), 460);
+    return () => window.clearTimeout(t);
+  }, [editorReady]);
+  const blocks = useMemo(() => (parsed && editorReady ? markdownToBlocks(parsed.body) : null), [parsed, editorReady]);
+  // What the untouched page serializes to, worked out only when first needed.
+  const baselineRef = useRef<{ for: unknown; md: string } | null>(null);
+  const baseline = () => {
+    if (baselineRef.current?.for !== blocks) baselineRef.current = { for: blocks, md: blocks ? serializeBody(blocks) : "" };
+    return baselineRef.current.md;
+  };
+  const pendingBody = useRef<(() => string) | null>(null);
 
   const fm = useRef({ raw: parsed?.frontmatterRaw ?? "", props: parsed?.properties ?? {} });
   const body = useRef(parsed?.body ?? "");
   const [props, setProps] = useState<Properties>(parsed?.properties ?? {});
   const timer = useRef<number | undefined>(undefined);
+  const propsDirty = useRef(false);
+  const parsedRef = useRef(parsed);
+  parsedRef.current = parsed;
 
   useEffect(() => {
     fm.current = { raw: parsed?.frontmatterRaw ?? "", props: parsed?.properties ?? {} };
@@ -63,6 +95,19 @@ export function NotePage({
   const flush = () => {
     window.clearTimeout(timer.current);
     timer.current = undefined;
+    const get = pendingBody.current;
+    pendingBody.current = null;
+    if (get && parsedRef.current) {
+      const md = get();
+      // Unchanged blocks keep the file byte-for-byte as it was.
+      const next = md === baseline() ? parsedRef.current.body : md ? md + "\n" : "";
+      if (next === body.current && !propsDirty.current) {
+        setSaveState("Saved");
+        return;
+      }
+      body.current = next;
+    }
+    propsDirty.current = false;
     const content = compose(fm.current.raw, body.current);
     void useVault
       .getState()
@@ -92,17 +137,15 @@ export function NotePage({
     );
   }
 
-  const onBody = (md: string) => {
-    // Unchanged blocks keep the file byte-for-byte as it was.
-    const next = md === baseline ? parsed.body : md ? md + "\n" : "";
-    if (next === body.current) return;
-    body.current = next;
+  const onBody = (get: () => string) => {
+    pendingBody.current = get;
     schedule();
   };
 
   const onProps = (p: Properties) => {
     setProps(p);
     fm.current = { raw: parsed.frontmatterInvalid ? fm.current.raw : stringifyProperties(fm.current.raw, p), props: p };
+    propsDirty.current = true;
     schedule();
   };
 
@@ -121,14 +164,11 @@ export function NotePage({
           )
         )}
       </div>
-      <NoteEditor
-        key={external}
-        path={path}
-        blocks={parsed.blocks}
-        onChange={onBody}
-        editorRef={editorRef}
-        mobile={mobile}
-      />
+      {blocks ? (
+        <NoteEditor key={external} path={path} blocks={blocks} onChange={onBody} editorRef={editorRef} mobile={mobile} />
+      ) : (
+        <StaticBody body={parsed.body} onWake={() => setEditorReady(true)} />
+      )}
     </div>
   );
 }

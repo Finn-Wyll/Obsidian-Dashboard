@@ -217,6 +217,7 @@ export function setRatio(r: number) {
 
 // ⌘-click and "Open to the side" route through here.
 setOpener((view, mode: OpenMode) => {
+  if (!enabled) return useVault.getState().navigate(view);
   if (mode === "side") openSplit(view);
   else newTab(view);
 });
@@ -279,7 +280,14 @@ function persist() {
   }, 400);
 }
 
+/** The phone has its own tab bar (src/mobile/tabs.ts); desktop tabs stay out of its way. */
+let enabled = true;
+export function setDesktopTabs(on: boolean) {
+  enabled = on;
+}
+
 useVault.subscribe((s, prev) => {
+  if (!enabled) return;
   if (s.vault !== prev.vault) {
     if (s.vault) restore(s.vault.path);
     else useTabs.setState({ panes: [{ tabs: [{ id: tabId++, history: [HOME], historyIndex: 0 }], active: tabId - 1 }], activePane: 0, closed: [] });
@@ -287,7 +295,7 @@ useVault.subscribe((s, prev) => {
   }
   if (s.history !== prev.history || s.historyIndex !== prev.historyIndex) persist();
 });
-useTabs.subscribe(persist);
+useTabs.subscribe(() => enabled && persist());
 
 // Tabs that aren't active follow moves and renames too.
 moveListeners.add((moved) => {

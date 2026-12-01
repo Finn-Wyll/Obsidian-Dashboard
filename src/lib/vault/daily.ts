@@ -63,6 +63,11 @@ export async function ensureDailyNote(date = new Date()): Promise<string> {
   return s.createNote(parentOf(path), nameOf(path), content);
 }
 
+/** Where today's note lives (or would), without creating it. */
+export async function dailyNotePath(date = new Date()): Promise<string> {
+  return dailyPath(dailyConfig(await readJson("daily-notes.json")), date);
+}
+
 /** Adds lines to the end of today's note (quick capture, new tasks). */
 export async function appendToDaily(text: string) {
   const s = useVault.getState();

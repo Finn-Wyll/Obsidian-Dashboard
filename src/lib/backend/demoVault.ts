@@ -138,4 +138,34 @@ views:
       - file.name
       - author
 `,
+  "Projects/Garden journal.md": gardenJournal(),
 };
+
+/** A long, realistic page (a season of garden notes) for testing big documents. */
+function gardenJournal(): string {
+  const plants = ["lemon tree", "spekboom", "wild rosemary", "tomatoes", "basil", "agapanthus", "vygies", "fennel", "lavender", "spinach"];
+  const jobs = ["watered deeply in the evening", "mulched with bark chips", "checked for aphids", "staked the new growth", "pinched out the side shoots", "added compost around the drip line"];
+  const weeks: string[] = [];
+  for (let w = 1; w <= 36; w++) {
+    const a = plants[w % plants.length];
+    const b = plants[(w * 3) % plants.length];
+    weeks.push(`## Week ${w}
+
+The ${a} ${jobs[w % jobs.length]}; the ${b} ${jobs[(w + 2) % jobs.length]}. Rain gauge read ${(w * 7) % 31} mm, and the afternoons stayed hot, so the shade cloth went back over the vegetable beds.
+
+- [${w % 3 === 0 ? "x" : " "}] ${jobs[(w + 1) % jobs.length].replace(/^./, (c) => c.toUpperCase())} for the ${a}
+- [ ] Note how the ${b} handles the heat
+- Ideas: move the ${plants[(w + 5) % plants.length]} closer to [[Plant list|the plant list]] favourites
+
+> [!tip] Lesson
+> ${w % 2 ? "Water before nine or after five; midday water just evaporates." : "A thick layer of mulch halves how often the beds need water."}
+`);
+  }
+  return `---
+tags:
+  - garden
+---
+A running log of the back garden through the season, written every Sunday.
+
+${weeks.join("\n")}`;
+}

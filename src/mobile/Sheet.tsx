@@ -1,8 +1,7 @@
-import { animate } from "animejs";
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { prefersReducedMotion } from "../lib/skins/registry";
-import { appleSpring, current, project, rubberband, setY, springTo, stop, tick, VelocityTracker } from "./physics";
+import { current, fadeTo, project, rubberband, setY, springTo, stop, tick, VelocityTracker } from "./physics";
 
 type Detent = "medium" | "large";
 
@@ -47,7 +46,10 @@ export function Sheet({
   const syncScrim = (y: number) => {
     const open = yFor(detents.includes("medium") ? "medium" : "large");
     const p = 1 - Math.min(1, Math.max(0, (y - open) / Math.max(1, yFor("closed") - open)));
-    if (scrim.current) scrim.current.style.opacity = String(p);
+    if (scrim.current) {
+      scrim.current.getAnimations().forEach((a) => a.cancel());
+      scrim.current.style.opacity = String(p);
+    }
   };
 
   const close = (velocity = 0) => {
@@ -55,11 +57,12 @@ export function Sheet({
     closing.current = true;
     const el = sheet.current!;
     if (prefersReducedMotion()) {
-      animate([el, scrim.current!], { opacity: 0, duration: 160 }).then(onClose);
+      el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: "forwards" }).finished.then(onClose);
+      fadeTo(scrim.current!, 0);
       return;
     }
     springTo(el, "translateY", yFor("closed"), { velocity, response: 0.32 }).then(onClose);
-    animate(scrim.current!, { opacity: 0, ease: appleSpring(0.32, 1) });
+    fadeTo(scrim.current!, 0, 0.32);
   };
 
   useLayoutEffect(() => {
@@ -68,11 +71,13 @@ export function Sheet({
     syncScrim(yFor("closed"));
     if (prefersReducedMotion()) {
       setY(el, yFor(initial));
-      animate([el, scrim.current!], { opacity: [0, 1], duration: 180 });
+      el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180 });
+      fadeTo(scrim.current!, 1);
       return;
     }
     springTo(el, "translateY", yFor(initial), { response: 0.38 });
-    animate(scrim.current!, { opacity: [0, 1], ease: appleSpring(0.38, 1) });
+    scrim.current!.style.opacity = "0";
+    fadeTo(scrim.current!, 1, 0.38);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -114,7 +119,7 @@ export function Sheet({
     const flicked = Math.abs(v) > 600;
     if (target !== y) tick();
     springTo(el, "translateY", target, { velocity: v, response: 0.3, damping: flicked ? 0.82 : 1 });
-    animate(scrim.current!, { opacity: 1, ease: appleSpring(0.3, 1) });
+    fadeTo(scrim.current!, 1, 0.3);
   };
 
   return createPortal(

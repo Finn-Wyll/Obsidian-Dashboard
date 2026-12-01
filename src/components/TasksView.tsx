@@ -5,7 +5,7 @@ import { play, prefersReducedMotion } from "../lib/skins/registry";
 import { appendToDaily, templatesNow } from "../lib/vault/daily";
 import { formatDate } from "../lib/vault/periodic";
 import { useVault } from "../lib/vault/store";
-import { bucketOf, parseTasks, taskLabel, toggleTaskIn, type Bucket, type Task } from "../lib/vault/tasks";
+import { bucketOf, tasksOf, taskLabel, toggleTaskIn, type Bucket, type Task } from "../lib/vault/tasks";
 
 const GROUPS: { id: Bucket; title: string }[] = [
   { id: "overdue", title: "Overdue" },
@@ -194,7 +194,7 @@ function vaultTasks(notes: Record<string, { path: string; content: string }>): T
   const templates = new Set(templatesNow());
   return Object.values(notes)
     .filter((n) => /\.md$/i.test(n.path) && n.content.includes("[") && !templates.has(n.path))
-    .flatMap((n) => parseTasks(n.path, n.content))
+    .flatMap((n) => tasksOf(n.path, n.content))
     .filter((t) => taskLabel(t.text).length > 0);
 }
 

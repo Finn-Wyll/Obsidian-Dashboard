@@ -1,16 +1,13 @@
 import {
-  CheckCircle,
-  CheckSquare,
+  DotsThree,
   BookmarkSimple,
   ClockCounterClockwise,
-  CalendarDot,
   Stamp,
   DownloadSimple,
   FolderSimpleDashed,
   ArrowSquareOut,
   CaretRight,
   Database,
-  DotsThreeCircle,
   FileText,
   Folder,
   FolderPlus,
@@ -21,13 +18,11 @@ import {
   PencilSimple,
   SlidersHorizontal,
   Trash,
-  Gear,
 } from "@phosphor-icons/react";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { backend, isTauri, type VaultInfo } from "../lib/backend";
 import { searchNotes } from "../lib/vault/search";
 import { useVault } from "../lib/vault/store";
-import { play } from "../lib/skins/registry";
 import { splitFrontmatter } from "../lib/markdown/note";
 import { NotePage } from "../components/NotePage";
 import { GraphCanvas } from "../components/GraphCanvas";
@@ -43,13 +38,13 @@ import { useVaultDeck } from "../components/dashboard/Dashboard";
 import { EXPORTS, exportNote, importFiles, pickImport } from "../lib/exchange/io";
 import { EXPORT_ICONS } from "../components/ExportMenu";
 import { MoveList } from "../components/MoveDialog";
+import { selectTab } from "./tabs";
 import { headingsOf, Outline } from "../components/Outline";
 import { openFind } from "../components/FindBar";
 import { HistoryPanel } from "../components/HistoryDialog";
-import { TasksView, useDueCount } from "../components/TasksView";
-import { bookmarkedPaths, isBookmarked, toggleBookmark, useBookmarks } from "../lib/vault/bookmarks";
-import { captureLines } from "../lib/vault/capture";
-import { appendToDaily, newPageFromTemplate, openDailyNote, templateName, templatesNow } from "../lib/vault/daily";
+import { TasksView } from "../components/TasksView";
+import { isBookmarked, toggleBookmark } from "../lib/vault/bookmarks";
+import { newPageFromTemplate, templateName, templatesNow } from "../lib/vault/daily";
 
 const VISIBLE = /\.(md|base)$/i;
 
@@ -116,10 +111,67 @@ function RenameSheet({ path, onClose }: { path: string; onClose: () => void }) {
 
 // ---------------------------------------------------------------------------
 
+/** One row in a folder: memoised, so only rows whose page changed redraw. */
+const EntryRow = memo(function EntryRow({
+  path,
+  name,
+  mtime,
+  folder = false,
+  count = 0,
+  content,
+  onRename,
+}: {
+  path: string;
+  name: string;
+  mtime: number;
+  folder?: boolean;
+  count?: number;
+  content?: string;
+  onRename: (p: string) => void;
+}) {
+  const text = useMemo(() => (content !== undefined && !/\.base$/i.test(path) ? preview(content) : ""), [content, path]);
+  return (
+    <SwipeRow
+      label={name}
+      onTap={() => useVault.getState().navigate(folder ? { kind: "folder", path } : { kind: "note", path })}
+      actions={[
+        { label: "Delete", tone: "danger", icon: <Trash size={20} />, run: () => void useVault.getState().trash(path) },
+        { label: "Move", icon: <FolderSimpleDashed size={20} />, run: () => useVault.getState().set({ moving: path }) },
+        { label: "Rename", icon: <PencilSimple size={20} />, run: () => onRename(path) },
+      ]}
+    >
+      <div className="m-row">
+        <span className="m-row-icon" data-kind={folder ? "folder" : "page"}>
+          {folder ? <Folder size={22} weight="fill" /> : /\.base$/i.test(path) ? <Database size={21} /> : <FileText size={21} />}
+        </span>
+        <span className="m-row-text">
+          <span className="m-row-title">{name.replace(VISIBLE, "")}</span>
+          {!folder && (
+            <span className="m-row-sub">
+              <span className="m-row-date">{ago(mtime)}</span>
+              {text && <span> {text}</span>}
+            </span>
+          )}
+        </span>
+        {folder && <span className="m-row-count">{count}</span>}
+        {folder && <CaretRight size={15} weight="bold" className="m-chevron" />}
+      </div>
+    </SwipeRow>
+  );
+});
+
 export function BrowseScreen({ folder, backLabel }: { folder: string; backLabel: string | null }) {
   const vault = useVault((s) => s.vault)!;
   const files = useVault((s) => s.files);
-  const notes = useVault((s) => s.notes);
+  // Only this folder's pages: a save elsewhere doesn't redraw the list, and a
+  // save here redraws just that one (memoised) row.
+  const folderNotes = useVault((s) => {
+    const prefix = folder ? folder + "/" : "";
+    let sig = "";
+    for (const n of Object.values(s.notes)) if (n.path.startsWith(prefix) && !n.path.slice(prefix.length).includes("/")) sig += n.path + "\u0000" + n.mtime + "\u0001";
+    return sig;
+  });
+  const notes = useMemo(() => useVault.getState().notes, [folderNotes]); // eslint-disable-line react-hooks/exhaustive-deps
   const list = useRef<HTMLDivElement>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [more, setMore] = useState(false);
@@ -133,9 +185,6 @@ export function BrowseScreen({ folder, backLabel }: { folder: string; backLabel:
   }, [files, folder]);
   const pageCount = entries.filter((e) => e.kind === "file").length;
 
-  useLayoutEffect(() => {
-    if (list.current) void play("listIn", [...list.current.querySelectorAll<HTMLElement>(".m-swipe")].slice(0, 14));
-  }, [folder]);
 
   const title = folder ? folder.split("/").pop()! : vault.name;
   const childCount = (p: string) => files.filter((f) => f.path.startsWith(p + "/") && !f.path.slice(p.length + 1).includes("/") && (f.kind === "folder" || VISIBLE.test(f.path))).length;
@@ -144,34 +193,24 @@ export function BrowseScreen({ folder, backLabel }: { folder: string; backLabel:
     <Screen
       title={title}
       backLabel={backLabel}
+      className="m-pages"
       right={
-        <button className="m-icon-btn" aria-label="More" onClick={() => setMore(true)}>
-          <DotsThreeCircle size={26} />
-        </button>
-      }
-      toolbar={
         <>
-          <span className="m-toolbar-group">
-            <button className="m-icon-btn" aria-label="Graph" onClick={() => useVault.getState().navigate({ kind: "graph" })}>
-              <Graph size={24} />
-            </button>
-            <button className="m-icon-btn" aria-label="Today’s note" onClick={() => void openDailyNote()}>
-              <CalendarDot size={24} />
-            </button>
-          </span>
-          <span className="m-toolbar-label">
-            {pageCount} {pageCount === 1 ? "page" : "pages"}
-          </span>
-          <button className="m-icon-btn" aria-label="New page" onClick={() => void newPage(folder)}>
-            <NotePencil size={25} />
+          <button className="m-glass-btn m-glass" aria-label="More" onClick={() => setMore(true)}>
+            <DotsThree size={24} weight="bold" />
+          </button>
+          <button className="m-glass-btn m-glass" aria-label="New page" onClick={() => void newPage(folder)}>
+            <NotePencil size={21} />
           </button>
         </>
       }
     >
-      <button className="m-search-field" onClick={() => useVault.getState().navigate({ kind: "search" })}>
-        <MagnifyingGlass size={17} /> Search
+      <button className="m-search-field" onClick={() => selectTab("search")}>
+        <MagnifyingGlass size={17} /> Search {folder ? title : "pages"}
       </button>
-      {folder === "" && <QuickGroups />}
+      <p className="m-count">
+        {pageCount} {pageCount === 1 ? "page" : "pages"}
+      </p>
       {entries.length === 0 ? (
         <div className="m-empty">
           <p>No pages here yet.</p>
@@ -181,47 +220,23 @@ export function BrowseScreen({ folder, backLabel }: { folder: string; backLabel:
         </div>
       ) : (
         <div className="m-group" ref={list}>
-          {entries.map((f) => {
-            const isFolder = f.kind === "folder";
-            const note = notes[f.path];
-            return (
-              <SwipeRow
-                key={f.path}
-                label={f.name}
-                onTap={() =>
-                  useVault.getState().navigate(isFolder ? { kind: "folder", path: f.path } : { kind: "note", path: f.path })
-                }
-                actions={[
-                  { label: "Delete", tone: "danger", icon: <Trash size={20} />, run: () => void useVault.getState().trash(f.path) },
-                  { label: "Move", icon: <FolderSimpleDashed size={20} />, run: () => useVault.getState().set({ moving: f.path }) },
-                  { label: "Rename", icon: <PencilSimple size={20} />, run: () => setRenaming(f.path) },
-                ]}
-              >
-                <div className="m-row">
-                  <span className="m-row-icon" data-kind={isFolder ? "folder" : "page"}>
-                    {isFolder ? <Folder size={22} weight="fill" /> : /\.base$/i.test(f.path) ? <Database size={21} /> : <FileText size={21} />}
-                  </span>
-                  <span className="m-row-text">
-                    <span className="m-row-title">{f.name.replace(VISIBLE, "")}</span>
-                    {!isFolder && (
-                      <span className="m-row-sub">
-                        <span className="m-row-date">{ago(f.mtime)}</span>
-                        {note && !/\.base$/i.test(f.path) && <span> {preview(note.content)}</span>}
-                      </span>
-                    )}
-                  </span>
-                  {isFolder && <span className="m-row-count">{childCount(f.path)}</span>}
-                  {isFolder && <CaretRight size={15} weight="bold" className="m-chevron" />}
-                </div>
-              </SwipeRow>
-            );
-          })}
+          {entries.map((f) =>
+            f.kind === "folder" ? (
+              <EntryRow key={f.path} path={f.path} name={f.name} mtime={f.mtime} folder count={childCount(f.path)} onRename={setRenaming} />
+            ) : (
+              <EntryRow key={f.path} path={f.path} name={f.name} mtime={f.mtime} content={notes[f.path]?.content} onRename={setRenaming} />
+            ),
+          )}
         </div>
       )}
       {renaming && <RenameSheet path={renaming} onClose={() => setRenaming(null)} />}
       {more && (
         <Sheet title={title} onClose={() => setMore(false)} detents={["medium"]}>
           <div className="m-group">
+            <button className="m-cell" onClick={() => (setMore(false), useVault.getState().navigate({ kind: "graph" }))}>
+              <span className="m-cell-icon"><Graph size={21} /></span>
+              <span className="m-cell-title">Graph</span>
+            </button>
             <button
               className="m-cell"
               onClick={async () => {
@@ -264,14 +279,6 @@ export function BrowseScreen({ folder, backLabel }: { folder: string; backLabel:
             <button className="m-cell" onClick={() => (setMore(false), void useVault.getState().openInObsidian(folder || undefined))}>
               <span className="m-cell-icon"><ArrowSquareOut size={21} /></span>
               <span className="m-cell-title">Open in Obsidian</span>
-            </button>
-            <button className="m-cell" onClick={() => (setMore(false), useVault.getState().set({ settingsOpen: true }))}>
-              <span className="m-cell-icon"><Gear size={21} /></span>
-              <span className="m-cell-title">Settings and skins</span>
-            </button>
-            <button className="m-cell" onClick={() => (setMore(false), useVault.getState().closeVault())}>
-              <span className="m-cell-icon"><Folder size={21} /></span>
-              <span className="m-cell-title">All vaults</span>
             </button>
           </div>
         </Sheet>
@@ -366,17 +373,12 @@ export function PageScreen({ path, backLabel }: { path: string; backLabel: strin
       collapseOn=".page-title"
       className="m-page-screen"
       right={
-        <>
-          <button className="m-icon-btn" aria-label="Page info" onClick={() => setInfo(true)}>
-            <Info size={25} />
-          </button>
-          <button className="m-icon-btn" aria-label="More" onClick={() => setMore(true)}>
-            <DotsThreeCircle size={26} />
-          </button>
-        </>
+        <button className="m-glass-btn m-glass" aria-label="Page actions" onClick={() => setMore(true)}>
+          <DotsThree size={24} weight="bold" />
+        </button>
       }
     >
-      <NotePage path={path} mobile editorOut={setEditor} />
+      <NotePage path={path} mobile deferEditor editorOut={setEditor} />
       <BlockDrag editor={editor} scrollRef={scrollRef} />
       <KeyboardToolbar editor={editor} />
       {info && <InfoSheet path={path} onClose={() => setInfo(false)} />}
@@ -387,23 +389,29 @@ export function PageScreen({ path, backLabel }: { path: string; backLabel: strin
         </Sheet>
       )}
       {more && (
-        <Sheet title={title} onClose={() => setMore(false)} detents={["medium"]}>
+        <Sheet title={title} onClose={() => setMore(false)} detents={["medium", "large"]}>
+          <div className="m-quick">
+            <button onClick={() => (setMore(false), toggleBookmark(path))} aria-pressed={isBookmarked(path)}>
+              <BookmarkSimple size={24} weight={isBookmarked(path) ? "fill" : "regular"} />
+              <span>{isBookmarked(path) ? "Saved" : "Bookmark"}</span>
+            </button>
+            <button onClick={() => (setMore(false), openFind())}>
+              <MagnifyingGlass size={24} />
+              <span>Find</span>
+            </button>
+            <button onClick={() => (setMore(false), setInfo(true))}>
+              <Info size={24} />
+              <span>Links</span>
+            </button>
+            <button onClick={() => (setMore(false), setHistory(true))}>
+              <ClockCounterClockwise size={24} />
+              <span>History</span>
+            </button>
+          </div>
           <div className="m-group">
             <button className="m-cell" onClick={() => (setMore(false), setRenaming(true))}>
               <span className="m-cell-icon"><PencilSimple size={21} /></span>
               <span className="m-cell-title">Rename</span>
-            </button>
-            <button className="m-cell" onClick={() => (setMore(false), setHistory(true))}>
-              <span className="m-cell-icon"><ClockCounterClockwise size={21} /></span>
-              <span className="m-cell-title">Page history</span>
-            </button>
-            <button className="m-cell" onClick={() => (setMore(false), openFind())}>
-              <span className="m-cell-icon"><MagnifyingGlass size={21} /></span>
-              <span className="m-cell-title">Find in page</span>
-            </button>
-            <button className="m-cell" onClick={() => (setMore(false), toggleBookmark(path))}>
-              <span className="m-cell-icon"><BookmarkSimple size={21} /></span>
-              <span className="m-cell-title">{isBookmarked(path) ? "Remove bookmark" : "Bookmark"}</span>
             </button>
             <button className="m-cell" onClick={() => (setMore(false), useVault.getState().set({ moving: path }))}>
               <span className="m-cell-icon"><FolderSimpleDashed size={21} /></span>
@@ -493,7 +501,7 @@ export function SearchScreen({ backLabel, initial = "" }: { backLabel: string | 
     return () => clearTimeout(t);
   }, []);
   return (
-    <Screen title="Search" backLabel={backLabel} largeTitle={false}>
+    <Screen title="Search" backLabel={backLabel} className="m-search">
       <div className="m-search-bar">
         <MagnifyingGlass size={17} />
         <input ref={input} type="search" placeholder="Pages, text and #tags" value={q} onChange={(e) => setQ(e.target.value)} enterKeyHint="search" />
@@ -637,82 +645,13 @@ export function MoveSheet() {
   );
 }
 
-/** Bookmarks and recent pages at the top of the vault root (phone). */
-function QuickGroups() {
-  const items = useBookmarks((b) => b.items);
-  const recent = useBookmarks((b) => b.recent);
-  const files = useVault((s) => s.files);
-  const kinds = useMemo(() => new Map(files.map((f) => [f.path, f.kind])), [files]);
-  const marks = bookmarkedPaths(items).filter((p) => kinds.get(p) === "file");
-  const recents = recent.filter((p) => kinds.get(p) === "file" && !marks.includes(p)).slice(0, 3);
-  const due = useDueCount();
-  const cell = (p: string, icon: React.ReactNode) => (
-    <button key={p} className="m-cell" onClick={() => useVault.getState().navigate({ kind: "note", path: p })}>
-      <span className="m-cell-icon accent">{icon}</span>
-      <span className="m-cell-title">{p.split("/").pop()!.replace(/\.(md|base)$/i, "")}</span>
-      <CaretRight size={14} weight="bold" className="m-chevron" />
-    </button>
-  );
-  return (
-    <>
-      <QuickJot />
-      <div className="m-group">
-        <button className="m-cell" onClick={() => useVault.getState().navigate({ kind: "tasks" })}>
-          <span className="m-cell-icon accent"><CheckCircle size={21} /></span>
-          <span className="m-cell-title">Tasks</span>
-          {due > 0 && <span className="m-cell-hint">{due} due</span>}
-          <CaretRight size={14} weight="bold" className="m-chevron" />
-        </button>
-      </div>
-      {marks.length > 0 && (
-        <>
-          <div className="m-group-label">Bookmarks</div>
-          <div className="m-group">{marks.map((p) => cell(p, <BookmarkSimple size={20} weight="fill" />))}</div>
-        </>
-      )}
-      {recents.length > 0 && (
-        <>
-          <div className="m-group-label">Recent</div>
-          <div className="m-group">{recents.map((p) => cell(p, <ClockCounterClockwise size={20} />))}</div>
-        </>
-      )}
-      {(marks.length > 0 || recents.length > 0) && <div className="m-group-label">All pages</div>}
-    </>
-  );
-}
 
 export function TasksScreen({ backLabel }: { backLabel: string | null }) {
   return (
     <Screen title="Tasks" backLabel={backLabel} className="m-tasks-screen">
       <TasksView mobile />
+      <div className="m-tab-spacer" />
     </Screen>
   );
 }
 
-/** Phone quick capture: a line typed here goes to today's note, timestamped. */
-function QuickJot() {
-  const [text, setText] = useState("");
-  const [task, setTask] = useState(false);
-  const save = async () => {
-    const t = text.trim();
-    if (!t) return;
-    setText("");
-    await appendToDaily(captureLines(t, task));
-    useVault.getState().toast({ message: task ? "Added a task to today’s note" : "Added to today’s note" });
-  };
-  return (
-    <form
-      className="m-jot"
-      onSubmit={(e) => {
-        e.preventDefault();
-        void save();
-      }}
-    >
-      <NotePencil size={20} />
-      <input value={text} onChange={(e) => setText(e.target.value)} placeholder={task ? "New task for today" : "Jot something down"} enterKeyHint="done" aria-label="Quick note" />
-      <button type="button" className="m-jot-task" aria-pressed={task} aria-label="As a to-do" onClick={() => setTask((v) => !v)}>
-        <CheckSquare size={22} weight={task ? "fill" : "regular"} />
-      </button>
-    </form>
-  );
-}

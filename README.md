@@ -41,14 +41,20 @@ Built with Tauri 2 (Rust) and React. macOS is the focus; Windows and Linux build
 
 ## iPhone app
 
-The same app runs on iPhone with a phone layout built on Apple's interaction patterns.
+The same app runs on iPhone with its own layout, built on iOS 26 conventions.
+
+**Tabs**
+- A floating tab bar with **Today**, **Pages**, **Tasks** and **Search**. Each tab keeps its own place; tap the current tab again to go back to its top.
+- **Today**: jot something down (it goes into today's note), today's note, what's due (tick it off right there), recent pages to jump back into, and bookmarks. The vault button at the top switches vaults and opens Settings.
 
 **Navigation**
-- A navigation stack with large titles that collapse into a translucent bar.
+- Large titles, and round glass buttons floating over the content. The tab bar tucks away while you're on a page.
 - Swipe from the left edge to go back. The screen follows your finger and finishes or cancels based on where the flick is heading.
+- Pages open instantly: the text shows straight away and the editor attaches once the screen has slid in.
 
 **Lists and sheets**
-- Inset grouped lists. Swipe a row left to Rename or Delete, or swipe it all the way to delete.
+- Swipe a row left to Rename, Move or Delete, or swipe it all the way to delete.
+- A page's ⋯ button opens Bookmark, Find, Links and History, plus Rename, Move, Export and more.
 - Bottom sheets for page info (local graph, backlinks, links, tags), adding blocks and actions. Drag a sheet between half and full height, or flick it closed.
 
 **Writing**

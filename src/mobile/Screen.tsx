@@ -13,6 +13,7 @@ export function Screen({
   title,
   backLabel,
   largeTitle = true,
+  left,
   right,
   toolbar,
   children,
@@ -23,6 +24,8 @@ export function Screen({
   title: string;
   backLabel: string | null;
   largeTitle?: boolean;
+  /** Leading control when there's no back button (Today's vault switcher). */
+  left?: ReactNode;
   right?: ReactNode;
   toolbar?: ReactNode;
   children: ReactNode;
@@ -66,11 +69,12 @@ export function Screen({
     <section className={`m-screen ${className}`} data-compact={compact} data-scrolled={scrolled}>
       <header className="m-navbar">
         <div className="m-nav-left">
-          {backLabel !== null && (
-            <button className="m-back" onClick={() => nav.pop()} aria-label={`Back to ${backLabel}`}>
-              <CaretLeft size={22} weight="bold" />
-              <span>{backLabel}</span>
+          {backLabel !== null ? (
+            <button className="m-back m-glass" onClick={() => nav.pop()} aria-label={`Back to ${backLabel}`}>
+              <CaretLeft size={20} weight="bold" />
             </button>
+          ) : (
+            left
           )}
         </div>
         <div className="m-nav-title" aria-hidden={!compact}>

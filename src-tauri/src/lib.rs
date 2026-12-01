@@ -149,8 +149,25 @@ fn open_vault(app: tauri::AppHandle, path: String) -> CmdResult<VaultInfo> {
     if !p.is_dir() {
         return Err(format!("Folder not found: {path}"));
     }
+    // Any folder opened here becomes a real Obsidian vault.
+    make_obsidian_vault(&p);
     allow_assets(&app, &p);
     Ok(vault_info(&p, path.clone(), None))
+}
+
+/// Makes a folder an Obsidian vault: gives it the `.obsidian` settings folder
+/// Obsidian looks for (if it has none yet; existing settings are never
+/// touched) and, on the Mac, adds it to Obsidian's vault list. Neither step
+/// stops the folder from opening if it fails (a read-only folder, say).
+fn make_obsidian_vault(root: &Path) {
+    let config = root.join(".obsidian");
+    if !config.exists() && fs::create_dir_all(&config).is_ok() {
+        let _ = fs::write(config.join("app.json"), "{}\n");
+    }
+    #[cfg(desktop)]
+    if let Err(e) = register_with_obsidian(root) {
+        eprintln!("Couldn't add {} to Obsidian's vault list: {e}", root.display());
+    }
 }
 
 /// Adds a folder to Obsidian's own vault list (`obsidian.json`), so it shows
@@ -213,8 +230,7 @@ fn create_vault(app: tauri::AppHandle, parent: String, name: String) -> CmdResul
     fs::write(root.join(".obsidian").join("app.json"), "{}\n").map_err(err)?;
     allow_assets(&app, &root);
     // Make it a real Obsidian vault: listed in Obsidian's vault switcher.
-    #[cfg(desktop)]
-    register_with_obsidian(&root)?;
+    make_obsidian_vault(&root);
     let path = root.to_string_lossy().into_owned();
     Ok(vault_info(&root, path, None))
 }
@@ -777,6 +793,24 @@ mod tests {
         assert_eq!(json["frame"], "native");
         assert!(vaults.values().any(|v| v["path"] == vault.to_string_lossy().as_ref()));
         assert_eq!(vaults["abc"]["open"], true);
+
+        // Opening a plain folder turns it into a vault and lists it in Obsidian.
+        let plain = tmp.join("Plain notes");
+        fs::create_dir_all(&plain).unwrap();
+        make_obsidian_vault(&plain);
+        assert!(plain.join(".obsidian/app.json").is_file());
+        // An existing vault keeps its own settings untouched.
+        let existing = tmp.join("Existing");
+        fs::create_dir_all(existing.join(".obsidian")).unwrap();
+        fs::write(existing.join(".obsidian/app.json"), r#"{"vimMode":true}"#).unwrap();
+        make_obsidian_vault(&existing);
+        assert_eq!(fs::read_to_string(existing.join(".obsidian/app.json")).unwrap(), r#"{"vimMode":true}"#);
+        let json: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(cfg.join("obsidian/obsidian.json")).unwrap()).unwrap();
+        let listed: Vec<String> = json["vaults"].as_object().unwrap().values().map(|v| v["path"].as_str().unwrap().to_string()).collect();
+        assert!(listed.contains(&plain.to_string_lossy().into_owned()));
+        assert!(listed.contains(&existing.to_string_lossy().into_owned()));
+        assert_eq!(listed.len(), 4);
         let _ = fs::remove_dir_all(tmp);
     }
 }

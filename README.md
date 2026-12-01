@@ -22,8 +22,13 @@ Built with Tauri 2 (Rust) and React. macOS is the focus; Windows and Linux build
 - **Graph**: a full graph view, plus a local graph with depth 1 to 3 next to every page. It reads your vault's `.obsidian/graph.json` for colour groups and forces. You can drag nodes, scroll to pan, pinch or ⌘-scroll to zoom, and double-click to re-frame.
 - **Bases**: `.base` files open as Notion-style databases with table and card views, editable cells and "New page". `/database` creates one. Filters support `file.inFolder`, `file.hasTag`, `file.hasLink`, property comparisons and `and`/`or`/`not`. Anything else is reported rather than silently hiding pages.
 - **Embeds**: `![[image.png]]`, notes (including `#Heading` sections), audio, video and Bases.
+- **Daily notes and templates**: **Today** (⌘D) opens or creates today's note with Obsidian's Daily notes settings (folder, date format, template). Pages can start from a template in Obsidian's Templates folder, and `/` lists templates to insert; `{{title}}`, `{{date}}` and `{{time}}` are filled in as Obsidian does.
 - **Navigation and files**
-  - Sidebar tree with drag-to-move, inline rename, right-click menu, and Move to trash with Undo.
+  - Sidebar tree with drag-to-move (folders open as you hover), inline rename, right-click menu, and Move to trash with Undo.
+  - **Move to…** (⌘⇧M, the right-click menu, or swipe a row on iPhone) picks a folder, or makes a new one, and updates links.
+  - **Bookmarks** (shared with Obsidian) and **Recent** pages at the top of the sidebar.
+  - **Outline** of the page's headings, **find in page** (⌘F), and clickable **#tags** (⌘K, type `#`).
+  - Paste or drop images and files into a page to save them as attachments.
   - Back and forward buttons.
   - ⌘K search across titles and text.
   - Live reload when you edit the same file in Obsidian.

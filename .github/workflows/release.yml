@@ -1,94 +1,92 @@
 name: Release
 
-# Publishes the Mac app (.dmg and .zip) and the iPhone/iPad app (.ipa) as a GitHub release.
-# Run it from Actions > Release > Run workflow, or push a tag such as v0.2.0.
+# Publishes the Mac app (.dmg, .zip) and the iPhone/iPad app (.ipa) as a GitHub
+# release by promoting what Build already made for the commit: the files that
+# were built and tested are the files that ship. Only when there is no build
+# to promote (artifacts expired, or the commit was never built) does it build.
+# Run it from Actions > Release > Run workflow, or push a tag such as v0.7.0.
 on:
   push:
     tags: ["v*"]
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag (leave empty to use v + the version in tauri.conf.json)"
+        description: "Release tag (leave empty to use v + the version in package.json)"
         required: false
+      rebuild:
+        description: "Build again instead of promoting the commit's build"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
+  actions: read
 
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  version:
+  find:
     runs-on: ubuntu-latest
     outputs:
       tag: ${{ steps.v.outputs.tag }}
       version: ${{ steps.v.outputs.version }}
+      run: ${{ steps.build.outputs.run }}
     steps:
       - uses: actions/checkout@v4
       - id: v
         run: |
-          version=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          version=$(node -p "require('./package.json').version")
           if [ "${{ github.event_name }}" = "push" ]; then tag="${GITHUB_REF_NAME}";
           elif [ -n "${{ inputs.tag }}" ]; then tag="${{ inputs.tag }}";
           else tag="v${version}"; fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "Releasing $tag (app version $version)"
-
-  macos:
-    needs: version
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: aarch64-apple-darwin,x86_64-apple-darwin
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri
-      - run: npm ci
-      - run: npm test
-      # Universal binary (Apple silicon and Intel), ad-hoc signed.
-      - run: npx tauri build --target universal-apple-darwin
-      - name: Collect
+          echo "Releasing $tag (app version $version) from ${GITHUB_SHA::7}"
+      # The Build run for this exact commit: wait for it if it's still going.
+      - id: build
+        if: ${{ !inputs.rebuild }}
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          mkdir -p out
-          b=src-tauri/target/universal-apple-darwin/release/bundle
-          cp "$b"/dmg/*.dmg "out/Inkwell-${{ needs.version.outputs.version }}-macOS-universal.dmg"
-          ditto -c -k --keepParent "$b/macos/Inkwell.app" "out/Inkwell-${{ needs.version.outputs.version }}-macOS-universal.zip"
-          ls -la out
-      - uses: actions/upload-artifact@v4
-        with:
-          name: release-macos
-          path: out/*
-          if-no-files-found: error
+          for i in $(seq 1 120); do
+            row=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/build.yml/runs?head_sha=$GITHUB_SHA&event=push&per_page=20" \
+              --jq '[.workflow_runs[] | {id, status, conclusion}] | (map(select(.conclusion == "success")) | first) // first // empty | "\(.id) \(.status) \(.conclusion)"')
+            if [ -z "$row" ]; then
+              echo "::notice::No Build run for ${GITHUB_SHA::7}; building it now."
+              exit 0
+            fi
+            read -r id status conclusion <<<"$row"
+            if [ "$conclusion" = "success" ]; then
+              n=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/artifacts" --jq '[.artifacts[] | select((.name | startswith("release-")) and (.expired | not))] | length')
+              if [ "$n" -lt 2 ]; then
+                echo "::notice::Build run $id has no release files left (expired?); building again."
+                exit 0
+              fi
+              echo "Promoting Build run $id"
+              echo "run=$id" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            if [ "$status" = "completed" ]; then
+              echo "::error::The Build run for ${GITHUB_SHA::7} ($id) ended in '$conclusion'. Fix it, or run Release with 'rebuild'."
+              exit 1
+            fi
+            echo "Build run $id is $status; waiting…"
+            sleep 30
+          done
+          echo "::error::Timed out waiting for the Build run."
+          exit 1
 
-  ios:
-    needs: version
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      # The native SwiftUI iPhone app (ios/), unsigned: sideloading tools
-      # (Resigner, AltStore, Sideloadly) sign it with your own Apple ID.
-      - run: ios/build.sh "${{ needs.version.outputs.version }}" "out/Inkwell-${{ needs.version.outputs.version }}-iOS-unsigned.ipa"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: release-ios
-          path: out/*
-          if-no-files-found: error
+  # Fallback only: no build to promote.
+  rebuild:
+    needs: find
+    if: ${{ needs.find.outputs.run == '' }}
+    uses: ./.github/workflows/build.yml
 
   publish:
-    needs: [version, macos, ios]
+    needs: [find, rebuild]
+    if: ${{ always() && needs.find.result == 'success' && (needs.find.outputs.run != '' || needs.rebuild.result == 'success') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -96,6 +94,17 @@ jobs:
           pattern: release-*
           merge-multiple: true
           path: out
+          run-id: ${{ needs.find.outputs.run || github.run_id }}
+          github-token: ${{ github.token }}
+      - name: Check the files
+        env:
+          V: ${{ needs.find.outputs.version }}
+        run: |
+          ls -la out
+          for f in "Inkwell-$V-macOS-universal.dmg" "Inkwell-$V-macOS-universal.zip" "Inkwell-$V-iOS-unsigned.ipa"; do
+            test -s "out/$f" || { echo "::error::Missing $f (is package.json at $V in this commit?)"; exit 1; }
+          done
+          (cd out && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt)
       - name: Write release notes
         run: |
           cat > notes.md <<'NOTES'
@@ -120,9 +129,13 @@ jobs:
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ needs.version.outputs.tag }}
+          TAG: ${{ needs.find.outputs.tag }}
+          RUN: ${{ needs.find.outputs.run }}
         run: |
-          ls -la out
+          if [ -n "$RUN" ]; then
+            echo "" >> notes.md
+            echo "Built and tested in [Build run $RUN](https://github.com/$GITHUB_REPOSITORY/actions/runs/$RUN); these are those exact files." >> notes.md
+          fi
           if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$TAG" out/* --clobber -R "$GITHUB_REPOSITORY"
             gh release edit "$TAG" --notes-file notes.md -R "$GITHUB_REPOSITORY"

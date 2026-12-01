@@ -1,10 +1,15 @@
 name: Build
 
+# Builds, tests and packages every push. The packaged files (release-macos,
+# release-ios) are exactly what Release publishes: a release promotes the
+# build of its commit instead of building again.
 on:
   push:
     branches: ["**"]
   pull_request:
   workflow_dispatch:
+  # Release calls this as a fallback when there is no build to promote.
+  workflow_call:
 
 jobs:
   test:
@@ -37,12 +42,19 @@ jobs:
       - run: npm ci
       # Universal binary: runs natively on Apple silicon and Intel Macs.
       - run: npx tauri build --target universal-apple-darwin
+      - name: Package
+        run: |
+          v=$(node -p "require('./package.json').version")
+          b=src-tauri/target/universal-apple-darwin/release/bundle
+          mkdir -p out
+          cp "$b"/dmg/*.dmg "out/Inkwell-$v-macOS-universal.dmg"
+          # ditto keeps the app's permissions, symlinks and signature intact.
+          ditto -c -k --keepParent "$b/macos/Inkwell.app" "out/Inkwell-$v-macOS-universal.zip"
+          ls -la out
       - uses: actions/upload-artifact@v4
         with:
-          name: Inkwell-macOS
-          path: |
-            src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
-            src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app
+          name: release-macos
+          path: out/*
           if-no-files-found: error
 
   ios:
@@ -55,15 +67,21 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      # The native SwiftUI app (ios/) with the engine page built in.
-      - run: ios/build.sh "$(node -p "require('./package.json').version")" out/Inkwell-iOS-unsigned.ipa
+      # The native SwiftUI app (ios/) with the engine page built in, unsigned:
+      # sideloading tools (Resigner, AltStore, Sideloadly) sign it on install.
+      - name: Build and package
+        run: |
+          v=$(node -p "require('./package.json').version")
+          ios/build.sh "$v" "out/Inkwell-$v-iOS-unsigned.ipa"
       - uses: actions/upload-artifact@v4
         with:
-          name: Inkwell-iOS
+          name: release-ios
           path: out/*.ipa
           if-no-files-found: error
-      # Run it in the Simulator with a sample vault and keep screenshots.
+      # Run it in the Simulator with a sample vault and keep screenshots (for
+      # looking at, not a gate: a slow Simulator shouldn't block a release).
       - run: ios/preview.sh
+        continue-on-error: true
       - uses: actions/upload-artifact@v4
         if: always()
         with:

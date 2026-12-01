@@ -1,0 +1,218 @@
+import SwiftUI
+
+@main
+struct InkwellApp: App {
+  @StateObject private var engine = Engine.shared
+  @StateObject private var library = VaultLibrary.shared
+  @StateObject private var nav = Navigator()
+  @Environment(\.scenePhase) private var phase
+
+  var body: some Scene {
+    WindowGroup {
+      RootView()
+        .environmentObject(engine)
+        .environmentObject(library)
+        .environmentObject(nav)
+        .tint(engine.settings?.accentColor ?? .accentColor)
+        .preferredColorScheme(engine.settings?.forced != nil || engine.settings?.scheme != "system" ? engine.settings?.colorScheme : nil)
+        .onChange(of: phase) { _, now in
+          // iOS gives no file watcher for other apps' folders: re-read on return.
+          if now == .active, library.current != nil { Task { await engine.run("rescan") } }
+        }
+    }
+  }
+}
+
+enum AppTab: Hashable {
+  case today, pages, tasks, search
+}
+
+enum Route: Hashable {
+  case folder(String)
+  case page(String)
+  case graph
+}
+
+/// Navigation for the four tabs; each tab keeps its own stack.
+@MainActor
+final class Navigator: ObservableObject {
+  @Published var tab: AppTab = .today
+  @Published var stacks: [AppTab: [Route]] = [:]
+  @Published var searchText = ""
+
+  init() {
+    Engine.shared.onOpen = { [weak self] path in self?.push(.page(path)) }
+    Engine.shared.onSearch = { [weak self] q in
+      self?.searchText = q
+      self?.tab = .search
+    }
+    Engine.shared.onMoved = { from, to in
+      WebSlotController.noteMoved(from: from, to: to)
+      NotificationCenter.default.post(name: .pageMoved, object: nil, userInfo: ["from": from, "to": to])
+    }
+  }
+
+  func push(_ route: Route) {
+    stacks[tab, default: []].append(route)
+  }
+
+  func stack(_ tab: AppTab) -> Binding<[Route]> {
+    Binding(get: { self.stacks[tab] ?? [] }, set: { self.stacks[tab] = $0 })
+  }
+
+  /// Tapping the selected tab again goes back to its first screen.
+  var selection: Binding<AppTab> {
+    Binding(
+      get: { self.tab },
+      set: { new in
+        if new == self.tab { self.stacks[new] = [] }
+        self.tab = new
+      })
+  }
+
+  func reset() {
+    stacks = [:]
+    tab = .today
+    searchText = ""
+  }
+}
+
+extension Notification.Name {
+  static let pageMoved = Notification.Name("InkwellPageMoved")
+}
+
+struct RootView: View {
+  @EnvironmentObject private var engine: Engine
+  @EnvironmentObject private var library: VaultLibrary
+  @EnvironmentObject private var nav: Navigator
+  @State private var tried = false
+
+  var body: some View {
+    ZStack {
+      if library.current != nil && !library.loading {
+        MainTabs()
+          .transition(.opacity)
+      } else if library.current != nil || !tried {
+        // Opening the last vault: a calm, empty screen rather than a spinner flash.
+        Color(uiColor: .systemBackground).ignoresSafeArea()
+          .overlay { if library.loading { ProgressView().controlSize(.large) } }
+      } else {
+        VaultsView()
+          .transition(.opacity)
+      }
+    }
+    .animation(.smooth(duration: 0.25), value: library.current)
+    .animation(.smooth(duration: 0.25), value: library.loading)
+    .overlay(alignment: .bottom) { ToastOverlay() }
+    .task {
+      if let last = library.lastVault { await library.open(last) }
+      tried = true
+    }
+    .onChange(of: library.current) { _, _ in nav.reset() }
+  }
+}
+
+struct MainTabs: View {
+  @EnvironmentObject private var nav: Navigator
+  @EnvironmentObject private var engine: Engine
+  @State private var dueCount = 0
+
+  var body: some View {
+    TabView(selection: nav.selection) {
+      Tab("Today", systemImage: "sun.horizon", value: AppTab.today) {
+        NavigationStack(path: nav.stack(.today)) {
+          TodayView().routes()
+        }
+      }
+      Tab("Pages", systemImage: "doc.text", value: AppTab.pages) {
+        NavigationStack(path: nav.stack(.pages)) {
+          FolderView(path: "").routes()
+        }
+      }
+      Tab("Tasks", systemImage: "checklist", value: AppTab.tasks) {
+        NavigationStack(path: nav.stack(.tasks)) {
+          TasksView().routes()
+        }
+      }
+      .badge(dueCount)
+      Tab(value: AppTab.search, role: .search) {
+        NavigationStack(path: nav.stack(.search)) {
+          SearchView().routes()
+        }
+      }
+    }
+    .task(id: engine.revision) {
+      dueCount = (try? await engine.call("dueCount", as: Int.self)) ?? 0
+    }
+  }
+}
+
+extension View {
+  /// The screens any tab can push.
+  func routes() -> some View {
+    navigationDestination(for: Route.self) { route in
+      switch route {
+      case .folder(let path): FolderView(path: path)
+      case .page(let path): PageView(path: path)
+      case .graph: GraphScreen()
+      }
+    }
+  }
+}
+
+// MARK: - Toasts
+
+struct ToastOverlay: View {
+  @EnvironmentObject private var engine: Engine
+
+  var body: some View {
+    ZStack {
+      if let toast = engine.toast {
+        HStack(spacing: 12) {
+          if toast.tone == "error" {
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+          }
+          Text(toast.message)
+            .font(.subheadline.weight(.medium))
+            .lineLimit(3)
+          if let action = toast.action {
+            Button(action) {
+              engine.toastAction(toast.id)
+              engine.toast = nil
+            }
+            .font(.subheadline.weight(.semibold))
+          }
+        }
+        .padding(.horizontal, 18)
+        .padding(.vertical, 12)
+        .glassCapsule()
+        .padding(.horizontal, 20)
+        .padding(.bottom, 64)
+        .transition(.move(edge: .bottom).combined(with: .opacity))
+        .id(toast.id)
+        .task(id: toast.id) {
+          try? await Task.sleep(for: .seconds(toast.action == nil ? 2.6 : 4.5))
+          if engine.toast?.id == toast.id { engine.toast = nil }
+        }
+        .onTapGesture { engine.toast = nil }
+      }
+    }
+    .animation(.spring(duration: 0.35, bounce: 0.15), value: engine.toast)
+  }
+}
+
+extension View {
+  /// Liquid Glass where the OS has it, a regular material before that.
+  @ViewBuilder
+  func glassCapsule() -> some View {
+    #if compiler(>=6.2)
+      if #available(iOS 26.0, *) {
+        self.glassEffect(.regular, in: .capsule)
+      } else {
+        self.background(.regularMaterial, in: Capsule())
+      }
+    #else
+      self.background(.regularMaterial, in: Capsule())
+    #endif
+  }
+}

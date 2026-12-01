@@ -6,3 +6,7 @@ src-tauri/gen
 *.log
 src-tauri/plugins/*/ios/.tauri
 src-tauri/plugins/*/target
+dist-embed
+ios/Resources/web
+ios/Inkwell.xcodeproj
+ios/build

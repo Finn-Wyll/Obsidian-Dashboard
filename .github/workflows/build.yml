@@ -54,24 +54,11 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: aarch64-apple-ios,aarch64-apple-ios-sim
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri
       - run: npm ci
-      - run: npm run build
-      # Generates src-tauri/gen/apple (the Xcode project).
-      - run: npx tauri ios init --ci
-      # Simulator build: compiles the Rust core, the Swift plugin and the app
-      # without a signing certificate. Device builds need an Apple team ID.
-      - name: Build for the iOS Simulator
-        run: npx tauri ios build --debug --target aarch64-sim --ci
-      - name: Locate the app
-        run: find src-tauri/gen/apple -name "*.app" -maxdepth 8 -type d | head
+      # The native SwiftUI app (ios/) with the engine page built in.
+      - run: ios/build.sh "$(node -p "require('./package.json').version")" out/Inkwell-iOS-unsigned.ipa
       - uses: actions/upload-artifact@v4
         with:
-          name: Inkwell-iOS-Simulator
-          path: src-tauri/gen/apple/build/**/*.app
+          name: Inkwell-iOS
+          path: out/*.ipa
           if-no-files-found: error

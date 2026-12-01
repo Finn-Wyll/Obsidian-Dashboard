@@ -190,7 +190,7 @@ export function TasksView({ mobile = false }: { mobile?: boolean }) {
 }
 
 /** Real tasks in the vault: not blank ones, and nothing inside the Templates folder. */
-function vaultTasks(notes: Record<string, { path: string; content: string }>): Task[] {
+export function vaultTasks(notes: Record<string, { path: string; content: string }>): Task[] {
   const templates = new Set(templatesNow());
   return Object.values(notes)
     .filter((n) => /\.md$/i.test(n.path) && n.content.includes("[") && !templates.has(n.path))

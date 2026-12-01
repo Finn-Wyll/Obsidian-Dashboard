@@ -77,25 +77,10 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: aarch64-apple-ios
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri
       - run: npm ci
-      - run: npx tauri ios init --ci
-      # Device build without a signing certificate: an unsigned .ipa that
-      # sideloading tools (AltStore, Sideloadly) sign with your own Apple ID.
-      - run: npx tauri ios build --target aarch64 --no-sign --ci
-      - name: Collect
-        run: |
-          mkdir -p out
-          ipa=$(find src-tauri/gen/apple/build -name "*.ipa" | head -1)
-          test -n "$ipa"
-          cp "$ipa" "out/Inkwell-${{ needs.version.outputs.version }}-iOS-unsigned.ipa"
-          unzip -l "$ipa" | tail -3
-          ls -la out
+      # The native SwiftUI iPhone app (ios/), unsigned: sideloading tools
+      # (Resigner, AltStore, Sideloadly) sign it with your own Apple ID.
+      - run: ios/build.sh "${{ needs.version.outputs.version }}" "out/Inkwell-${{ needs.version.outputs.version }}-iOS-unsigned.ipa"
       - uses: actions/upload-artifact@v4
         with:
           name: release-ios
@@ -120,7 +105,7 @@ jobs:
           | --- | --- |
           | `Inkwell-…-macOS-universal.dmg` | Mac (Apple silicon and Intel), macOS 11 or later |
           | `Inkwell-…-macOS-universal.zip` | Same app, zipped instead of a disk image |
-          | `Inkwell-…-iOS-unsigned.ipa` | iPhone and iPad, iOS 15 or later, for sideloading |
+          | `Inkwell-…-iOS-unsigned.ipa` | iPhone and iPad, iOS 18 or later, for sideloading |
 
           ### Mac
           The app isn't notarised by Apple yet, so macOS blocks it on first launch. Open the .dmg, drag Inkwell to Applications, then run this once in Terminal:

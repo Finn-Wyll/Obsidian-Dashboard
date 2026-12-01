@@ -1,0 +1,45 @@
+/*
+ * The native iPhone app's engine page. The app's own navigation bar sits above
+ * this view, so the page starts right at the top; the keyboard toolbar and the
+ * drag grip are the only web chrome left.
+ */
+html.embed,
+html.embed body {
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html.embed {
+  --m-safe-top: 0px;
+}
+
+.e-root {
+  position: fixed;
+  inset: 0;
+  background: var(--bg);
+}
+
+.e-root .e-page .m-scroll {
+  padding-top: 4px;
+  padding-bottom: calc(45vh + var(--m-safe-bottom));
+  scroll-padding-top: 12px;
+}
+
+.e-root .e-page .page {
+  padding-top: 6px;
+}
+
+.e-missing {
+  padding: 40px 24px;
+  color: var(--text-muted);
+  font-size: 17px;
+  text-align: center;
+}
+
+.e-graph {
+  position: absolute;
+  inset: 0;
+}

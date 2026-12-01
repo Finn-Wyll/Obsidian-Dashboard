@@ -1806,3 +1806,55 @@ table.base-table td input {
   font-size: 17px;
   border-radius: 10px;
 }
+
+/* Bookmarks and Recent, above the page tree */
+.quick-head {
+  width: calc(100% - 16px);
+  text-align: left;
+  border-radius: var(--r-sm);
+}
+
+.quick-head:hover {
+  color: var(--text-2);
+}
+
+.quick-chev {
+  transition: transform 200ms cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+.quick-chev[data-open="true"] {
+  transform: rotate(90deg);
+}
+
+.quick-row {
+  padding-left: 10px;
+  gap: 8px;
+  cursor: default;
+}
+
+.quick-row .icon {
+  display: grid;
+  place-items: center;
+  color: var(--text-3);
+}
+
+.quick-remove {
+  margin-left: auto;
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  color: var(--text-3);
+  opacity: 0;
+  font-size: 15px;
+  line-height: 1;
+}
+
+.quick-row:hover .quick-remove,
+.quick-remove:focus-visible {
+  opacity: 1;
+}
+
+.quick-remove:hover {
+  background: var(--bg-active);
+  color: var(--text);
+}

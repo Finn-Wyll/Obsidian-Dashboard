@@ -46,6 +46,8 @@ export interface Backend {
   trash(root: string, path: string): Promise<string>;
   copyInto(root: string, sourceAbs: string, path: string): Promise<void>;
   readConfig(root: string, name: string): Promise<string | null>;
+  /** Writes a file in `.obsidian` (only plain names, e.g. bookmarks.json). */
+  writeConfig(root: string, name: string, content: string): Promise<void>;
   /** URL the webview can load for a vault file (images, PDFs). */
   assetUrl(root: string, path: string): string;
   watch(root: string, onChange: (paths: string[]) => void): Promise<() => void>;

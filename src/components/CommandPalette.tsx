@@ -1,4 +1,5 @@
-import { CalendarDot, DownloadSimple, FolderSimpleDashed, Stamp } from "@phosphor-icons/react";
+import { BookmarkSimple, CalendarDot, DownloadSimple, FolderSimpleDashed, Stamp } from "@phosphor-icons/react";
+import { isBookmarked, toggleBookmark } from "../lib/vault/bookmarks";
 import { newPageFromTemplate, openDailyNote, templateName, templatesNow } from "../lib/vault/daily";
 import { EXPORTS, exportNote, importFiles, pickImport } from "../lib/exchange/io";
 import { currentFolder } from "../lib/prefs";
@@ -96,6 +97,12 @@ export function CommandPalette() {
     if (s.view.kind === "note") {
       const path = s.view.path;
       commands.push({ key: "move", title: "Move page to…", sub: "⌘⇧M", icon: <FolderSimpleDashed size={18} />, run: () => s.set({ moving: path }) });
+      commands.push({
+        key: "bookmark",
+        title: isBookmarked(path) ? "Remove bookmark" : "Bookmark this page",
+        icon: <BookmarkSimple size={18} />,
+        run: () => toggleBookmark(path),
+      });
     }
     if (s.view.kind === "note" && /\.md$/i.test(s.view.path)) {
       const path = s.view.path;

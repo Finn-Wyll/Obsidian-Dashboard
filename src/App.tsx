@@ -1,5 +1,5 @@
 import { currentFolder, prefs } from "./lib/prefs";
-import { ArrowSquareOut, CaretLeft, CaretRight, SidebarSimple, SquareHalf } from "@phosphor-icons/react";
+import { ArrowSquareOut, BookmarkSimple, CaretLeft, CaretRight, SidebarSimple, SquareHalf } from "@phosphor-icons/react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { isTauri } from "./lib/backend";
 import { activeSkin, prefersReducedMotion, useSkin, allSkins, play, useEffectiveScheme } from "./lib/skins/registry";
@@ -12,6 +12,7 @@ import { Inspector } from "./components/Inspector";
 import { ExportMenu } from "./components/ExportMenu";
 import { MoveDialog } from "./components/MoveDialog";
 import { openDailyNote } from "./lib/vault/daily";
+import { bookmarkedPaths, toggleBookmark, useBookmarks } from "./lib/vault/bookmarks";
 import { NotePage, saveState } from "./components/NotePage";
 import { Settings } from "./components/Settings";
 import { Sidebar } from "./components/Sidebar";
@@ -67,6 +68,15 @@ function SaveIndicator() {
   return <span className="saved-state" aria-live="polite">{s}</span>;
 }
 
+function BookmarkButton({ path }: { path: string }) {
+  const on = useBookmarks((b) => bookmarkedPaths(b.items).includes(path));
+  return (
+    <button className="icon-btn no-drag" title={on ? "Remove bookmark" : "Bookmark this page"} aria-pressed={on} onClick={() => toggleBookmark(path)}>
+      <BookmarkSimple size={17} weight={on ? "fill" : "regular"} />
+    </button>
+  );
+}
+
 function Toolbar({ sidebar, toggleSidebar }: { sidebar: boolean; toggleSidebar: () => void }) {
   const view = useVault((s) => s.view);
   const canBack = useVault((s) => s.historyIndex > 0);
@@ -108,6 +118,7 @@ function Toolbar({ sidebar, toggleSidebar }: { sidebar: boolean; toggleSidebar: 
       {view.kind === "note" && (
         <>
           <SaveIndicator />
+          <BookmarkButton path={view.path} />
           {/\.md$/i.test(view.path) && <ExportMenu path={view.path} />}
           <button className="text-btn no-drag" onClick={() => void useVault.getState().openInObsidian(view.path)} title="Open this page in Obsidian">
             <ArrowSquareOut size={15} /> Obsidian

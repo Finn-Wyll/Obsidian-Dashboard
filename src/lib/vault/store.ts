@@ -75,6 +75,8 @@ type Actions = {
 };
 
 const selfWrites = new Map<string, string>();
+/** Told how paths changed after a move or rename (bookmarks, recents). */
+export const moveListeners = new Set<(moved: (path: string) => string) => void>();
 let unwatch: (() => void) | null = null;
 let toastId = 1;
 
@@ -434,6 +436,7 @@ export const useVault = create<State & Actions>((set, get) => ({
       history,
       view: current.kind === "note" ? { ...current, path: moved(current.path) } : current,
     });
+    for (const fn of moveListeners) fn(moved);
     return to;
   },
 

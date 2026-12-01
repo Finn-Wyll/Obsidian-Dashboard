@@ -1,4 +1,6 @@
 import { shareOrDownload } from "./download";
+
+const config = new Map<string, string>();
 // In-memory vault used when the UI runs in a plain browser (development,
 // screenshots, tests). Behaves like the native backend, minus the disk.
 import type { Backend, FileEntry, VaultInfo } from "./types";
@@ -111,7 +113,11 @@ export const demoBackend: Backend = {
     return dest;
   },
   async copyInto() {},
+  async writeConfig(_root, name, content) {
+    config.set(name, content);
+  },
   async readConfig(_root, name) {
+    if (config.has(name)) return config.get(name)!;
     if (name === "graph.json")
       return JSON.stringify({
         colorGroups: [

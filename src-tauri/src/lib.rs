@@ -395,6 +395,21 @@ async fn save_export(_name: String, _bytes: Vec<u8>) -> CmdResult<bool> {
     Err("Use the share sheet to export on this device.".into())
 }
 
+/// Writes a settings file in the vault's `.obsidian` folder (bookmarks.json).
+/// Only plain file names: nothing outside `.obsidian`.
+#[tauri::command]
+fn write_config(root: String, name: String, content: String) -> CmdResult<()> {
+    if name.is_empty() || name.contains(['/', '\\']) || name.starts_with('.') {
+        return Err("Invalid settings file name".into());
+    }
+    let dir = PathBuf::from(&root).join(".obsidian");
+    fs::create_dir_all(&dir).map_err(err)?;
+    let target = dir.join(&name);
+    let tmp = dir.join(format!(".{name}.inkwell-tmp"));
+    fs::write(&tmp, content).map_err(err)?;
+    fs::rename(&tmp, &target).map_err(err)
+}
+
 /// Reads a file from the vault's `.obsidian` folder (graph.json, app.json, …).
 #[tauri::command]
 fn read_config(root: String, name: String) -> Option<String> {
@@ -703,6 +718,7 @@ pub fn run() {
             write_binary,
             save_export,
             read_config,
+            write_config,
             watch_vault,
             tool_status,
             obsidian_cli,

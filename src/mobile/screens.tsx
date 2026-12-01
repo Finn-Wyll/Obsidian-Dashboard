@@ -1,4 +1,6 @@
 import {
+  BookmarkSimple,
+  ClockCounterClockwise,
   CalendarDot,
   Stamp,
   DownloadSimple,
@@ -39,6 +41,7 @@ import { useVaultDeck } from "../components/dashboard/Dashboard";
 import { EXPORTS, exportNote, importFiles, pickImport } from "../lib/exchange/io";
 import { EXPORT_ICONS } from "../components/ExportMenu";
 import { MoveList } from "../components/MoveDialog";
+import { bookmarkedPaths, isBookmarked, toggleBookmark, useBookmarks } from "../lib/vault/bookmarks";
 import { newPageFromTemplate, openDailyNote, templateName, templatesNow } from "../lib/vault/daily";
 
 const VISIBLE = /\.(md|base)$/i;
@@ -161,6 +164,7 @@ export function BrowseScreen({ folder, backLabel }: { folder: string; backLabel:
       <button className="m-search-field" onClick={() => useVault.getState().navigate({ kind: "search" })}>
         <MagnifyingGlass size={17} /> Search
       </button>
+      {folder === "" && <QuickGroups />}
       {entries.length === 0 ? (
         <div className="m-empty">
           <p>No pages here yet.</p>
@@ -365,6 +369,10 @@ export function PageScreen({ path, backLabel }: { path: string; backLabel: strin
             <button className="m-cell" onClick={() => (setMore(false), setRenaming(true))}>
               <span className="m-cell-icon"><PencilSimple size={21} /></span>
               <span className="m-cell-title">Rename</span>
+            </button>
+            <button className="m-cell" onClick={() => (setMore(false), toggleBookmark(path))}>
+              <span className="m-cell-icon"><BookmarkSimple size={21} /></span>
+              <span className="m-cell-title">{isBookmarked(path) ? "Remove bookmark" : "Bookmark"}</span>
             </button>
             <button className="m-cell" onClick={() => (setMore(false), useVault.getState().set({ moving: path }))}>
               <span className="m-cell-icon"><FolderSimpleDashed size={21} /></span>
@@ -595,5 +603,39 @@ export function MoveSheet() {
     <Sheet title={`Move “${path.split("/").pop()!.replace(/\.(md|base)$/i, "")}”`} onClose={close} detents={["large"]} initial="large">
       <MoveList path={path} onDone={close} autoFocus={false} />
     </Sheet>
+  );
+}
+
+/** Bookmarks and recent pages at the top of the vault root (phone). */
+function QuickGroups() {
+  const items = useBookmarks((b) => b.items);
+  const recent = useBookmarks((b) => b.recent);
+  const files = useVault((s) => s.files);
+  const kinds = useMemo(() => new Map(files.map((f) => [f.path, f.kind])), [files]);
+  const marks = bookmarkedPaths(items).filter((p) => kinds.get(p) === "file");
+  const recents = recent.filter((p) => kinds.get(p) === "file" && !marks.includes(p)).slice(0, 3);
+  const cell = (p: string, icon: React.ReactNode) => (
+    <button key={p} className="m-cell" onClick={() => useVault.getState().navigate({ kind: "note", path: p })}>
+      <span className="m-cell-icon accent">{icon}</span>
+      <span className="m-cell-title">{p.split("/").pop()!.replace(/\.(md|base)$/i, "")}</span>
+      <CaretRight size={14} weight="bold" className="m-chevron" />
+    </button>
+  );
+  return (
+    <>
+      {marks.length > 0 && (
+        <>
+          <div className="m-group-label">Bookmarks</div>
+          <div className="m-group">{marks.map((p) => cell(p, <BookmarkSimple size={20} weight="fill" />))}</div>
+        </>
+      )}
+      {recents.length > 0 && (
+        <>
+          <div className="m-group-label">Recent</div>
+          <div className="m-group">{recents.map((p) => cell(p, <ClockCounterClockwise size={20} />))}</div>
+        </>
+      )}
+      {(marks.length > 0 || recents.length > 0) && <div className="m-group-label">All pages</div>}
+    </>
   );
 }

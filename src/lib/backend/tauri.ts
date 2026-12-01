@@ -63,6 +63,7 @@ export const tauriBackend: Backend = {
   trash: (root, path) => invoke<string>("trash_path", { root, path }),
   copyInto: (root, source, path) => invoke("copy_into", { root, source, path }),
   readConfig: (root, name) => invoke<string | null>("read_config", { root, name }),
+  writeConfig: (root, name, content) => invoke("write_config", { root, name, content }),
   assetUrl: (root, path) => convertFileSrc(join(root, path)),
   async watch(root, onChange) {
     const unlisten = await listen<string[]>("vault-changed", (e) => onChange(e.payload));

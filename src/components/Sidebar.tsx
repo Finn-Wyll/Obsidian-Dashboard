@@ -1,4 +1,6 @@
 import {
+  BookmarkSimple,
+  ClockCounterClockwise,
   CalendarDot,
   Stamp,
   DownloadSimple,
@@ -27,6 +29,7 @@ import { useLayoutEffect, useMemo, useRef, useState, type MouseEvent as RMouseEv
 import { backend, isTauri } from "../lib/backend";
 import { create } from "zustand";
 import { currentFolder } from "../lib/prefs";
+import { bookmarkedPaths, isBookmarked, toggleBookmark, useBookmarks } from "../lib/vault/bookmarks";
 import { newPageFromTemplate, openDailyNote, templateName, templatesNow } from "../lib/vault/daily";
 import { EXPORTS, exportNote, importFiles, pickImport } from "../lib/exchange/io";
 import { EXPORT_ICONS } from "./ExportMenu";
@@ -341,6 +344,8 @@ export function Sidebar({ onHide }: { onHide: () => void }) {
         <NotePencil size={16} /> New page <kbd>⌘N</kbd>
       </button>
 
+      <QuickLists />
+
       <div className="sidebar-section" data-drop={rootDrop} onDragOver={(e) => dragOver(e, null)} onDrop={(e) => dropOn(e, null)}>
         <span>Pages</span>
         <span className="actions">
@@ -436,6 +441,10 @@ export function Sidebar({ onHide }: { onHide: () => void }) {
                   <span className="title">Move to…</span>
                   <span className="hint">⌘⇧M</span>
                 </button>
+                <button className="menu-item" onClick={() => (setMenu(null), toggleBookmark(menu.node!.path))}>
+                  <span className="icon"><BookmarkSimple size={17} /></span>
+                  <span className="title">{isBookmarked(menu.node.path) ? "Remove bookmark" : "Bookmark"}</span>
+                </button>
                 {/\.md$/i.test(menu.node.path) && (
                   <>
                     <div className="menu-sep" />
@@ -483,5 +492,99 @@ export function Sidebar({ onHide }: { onHide: () => void }) {
         </Popover>
       )}
     </nav>
+  );
+}
+
+const label = (p: string) => p.split("/").pop()!.replace(/\.(md|base|canvas)$/i, "");
+
+function readOpen(key: string) {
+  try {
+    return localStorage.getItem(key) !== "0";
+  } catch {
+    return true;
+  }
+}
+
+/** Bookmarks (shared with Obsidian) and recently opened pages, above the page tree. */
+function QuickLists() {
+  const items = useBookmarks((b) => b.items);
+  const recent = useBookmarks((b) => b.recent);
+  const files = useVault((s) => s.files);
+  const view = useVault((s) => s.view);
+  const [open, setOpen] = useState({ b: readOpen("inkwell.sb.bookmarks"), r: readOpen("inkwell.sb.recent") });
+  const exists = useMemo(() => new Map(files.map((f) => [f.path, f.kind])), [files]);
+  const marks = bookmarkedPaths(items).filter((p) => exists.has(p));
+  const recents = recent.filter((p) => exists.get(p) === "file" && !marks.includes(p)).slice(0, 5);
+  const toggle = (k: "b" | "r") => {
+    const next = { ...open, [k]: !open[k] };
+    setOpen(next);
+    try {
+      localStorage.setItem(k === "b" ? "inkwell.sb.bookmarks" : "inkwell.sb.recent", next[k] ? "1" : "0");
+    } catch {
+      /* ignore */
+    }
+  };
+  const go = (p: string) => {
+    const s = useVault.getState();
+    if (exists.get(p) === "folder") {
+      // Reveal the folder in the tree.
+      const parts = p.split("/");
+      parts.forEach((_, i) => s.toggleFolder(parts.slice(0, i + 1).join("/"), true));
+    } else s.navigate({ kind: "note", path: p });
+  };
+  const row = (p: string, icon: React.ReactNode, remove?: () => void) => (
+    <div
+      key={p}
+      className="tree-row quick-row"
+      role="button"
+      tabIndex={0}
+      aria-current={view.kind === "note" && view.path === p ? "page" : undefined}
+      onClick={() => go(p)}
+      onKeyDown={(e) => e.key === "Enter" && go(p)}
+      title={p}
+    >
+      <span className="icon">{icon}</span>
+      <span className="label">{label(p)}</span>
+      {remove && (
+        <button
+          className="quick-remove"
+          aria-label={`Remove ${label(p)} from bookmarks`}
+          onClick={(e) => {
+            e.stopPropagation();
+            remove();
+          }}
+        >
+          ×
+        </button>
+      )}
+    </div>
+  );
+  return (
+    <>
+      {marks.length > 0 && (
+        <>
+          <button className="sidebar-section quick-head" aria-expanded={open.b} onClick={() => toggle("b")}>
+            <span>Bookmarks</span>
+            <CaretRight size={11} className="quick-chev" data-open={open.b} />
+          </button>
+          {open.b && (
+            <div className="quick-list">
+              {marks.map((p) =>
+                row(p, exists.get(p) === "folder" ? <Folder size={16} /> : <BookmarkSimple size={16} />, () => toggleBookmark(p)),
+              )}
+            </div>
+          )}
+        </>
+      )}
+      {recents.length > 0 && (
+        <>
+          <button className="sidebar-section quick-head" aria-expanded={open.r} onClick={() => toggle("r")}>
+            <span>Recent</span>
+            <CaretRight size={11} className="quick-chev" data-open={open.r} />
+          </button>
+          {open.r && <div className="quick-list">{recents.map((p) => row(p, <ClockCounterClockwise size={16} />))}</div>}
+        </>
+      )}
+    </>
   );
 }

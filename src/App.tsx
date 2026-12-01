@@ -11,6 +11,7 @@ import { Home } from "./components/Home";
 import { Inspector } from "./components/Inspector";
 import { ExportMenu } from "./components/ExportMenu";
 import { MoveDialog } from "./components/MoveDialog";
+import { openFind } from "./components/FindBar";
 import { openDailyNote } from "./lib/vault/daily";
 import { bookmarkedPaths, toggleBookmark, useBookmarks } from "./lib/vault/bookmarks";
 import { NotePage, saveState } from "./components/NotePage";
@@ -200,6 +201,9 @@ export default function App() {
       } else if (k === "n") {
         e.preventDefault();
         void s.createNote(currentFolder(s.view.kind === "note" ? s.view.path : undefined), "Untitled").then((p) => s.navigate({ kind: "note", path: p }));
+      } else if (k === "f" && !e.shiftKey && s.view.kind === "note") {
+        e.preventDefault();
+        openFind();
       } else if (k === "d" && !e.shiftKey) {
         e.preventDefault();
         void openDailyNote();

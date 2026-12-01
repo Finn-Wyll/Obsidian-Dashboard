@@ -1,4 +1,4 @@
-import { BookmarkSimple, CalendarDot, DownloadSimple, FolderSimpleDashed, Stamp } from "@phosphor-icons/react";
+import { BookmarkSimple, CalendarDot, Hash, DownloadSimple, FolderSimpleDashed, Stamp } from "@phosphor-icons/react";
 import { isBookmarked, toggleBookmark } from "../lib/vault/bookmarks";
 import { newPageFromTemplate, openDailyNote, templateName, templatesNow } from "../lib/vault/daily";
 import { EXPORTS, exportNote, importFiles, pickImport } from "../lib/exchange/io";
@@ -11,7 +11,25 @@ import { useVault } from "../lib/vault/store";
 import { play } from "../lib/skins/registry";
 import { Dialog } from "./ui/Dialog";
 
-type Result = { key: string; title: string; sub?: string; snippet?: [string, string, string]; icon: JSX.Element; run: () => void };
+type Result = {
+  key: string;
+  title: string;
+  sub?: string;
+  snippet?: [string, string, string];
+  icon: JSX.Element;
+  run: () => void;
+  /** Fills the search box instead of closing (picking a tag). */
+  refine?: string;
+};
+
+let pendingQuery = "";
+/** Opens ⌘K already searching for something. */
+export function openPalette(query = "") {
+  pendingQuery = query;
+  useVault.getState().set({ paletteOpen: true });
+}
+/** Lists the pages with a tag (⌘K, searching "#tag"). */
+export const openTag = (tag: string) => openPalette(`#${tag}`);
 
 function findSnippet(text: string, q: string): [string, string, string] | undefined {
   const i = text.toLowerCase().indexOf(q);
@@ -23,13 +41,41 @@ function findSnippet(text: string, q: string): [string, string, string] | undefi
 /** ⌘K: jump to any page, search inside pages, or create one. */
 export function CommandPalette() {
   const notes = useVault((s) => s.notes);
-  const [q, setQ] = useState("");
+  const [q, setQ] = useState(() => {
+    const p = pendingQuery;
+    pendingQuery = "";
+    return p;
+  });
   const [sel, setSel] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);
   const close = () => useVault.getState().set({ paletteOpen: false });
 
   const results = useMemo<Result[]>(() => {
     const s = useVault.getState();
+    // "#" browses tags; "#tag" lists the pages that have it (and its nested tags).
+    const tagMatch = q.trim().match(/^#([^\s#]*)$/);
+    if (tagMatch) {
+      const want = tagMatch[1].toLowerCase();
+      const counts = new Map<string, number>();
+      for (const n of Object.values(notes)) for (const t of n.tags) counts.set(t, (counts.get(t) ?? 0) + 1);
+      const exact = [...counts.keys()].find((t) => t.toLowerCase() === want);
+      if (exact) {
+        return Object.values(notes)
+          .filter((n) => n.tags.some((t) => t.toLowerCase() === want || t.toLowerCase().startsWith(want + "/")))
+          .sort((a, b) => b.mtime - a.mtime)
+          .map((n) => ({
+            key: n.path,
+            title: n.path.split("/").pop()!.replace(/\.md$/i, ""),
+            sub: n.path.includes("/") ? n.path.slice(0, n.path.lastIndexOf("/")) : undefined,
+            icon: <FileText size={18} />,
+            run: () => s.navigate({ kind: "note", path: n.path }),
+          }));
+      }
+      return [...counts.entries()]
+        .filter(([t]) => t.toLowerCase().includes(want))
+        .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+        .map(([t, c]) => ({ key: `#${t}`, title: `#${t}`, sub: `${c} page${c === 1 ? "" : "s"}`, icon: <Hash size={18} />, run: () => {}, refine: `#${t}` }));
+    }
     const query = q.trim().toLowerCase();
     const all = Object.values(notes);
     const scored = all
@@ -125,6 +171,7 @@ export function CommandPalette() {
 
   const choose = (r: Result | undefined) => {
     if (!r) return;
+    if (r.refine !== undefined) return setQ(r.refine);
     close();
     r.run();
   };
@@ -135,7 +182,7 @@ export function CommandPalette() {
         <MagnifyingGlass size={18} />
         <input
           autoFocus
-          placeholder="Search pages or create one"
+          placeholder="Search pages, #tags, or create one"
           value={q}
           onChange={(e) => setQ(e.target.value)}
           onKeyDown={(e) => {

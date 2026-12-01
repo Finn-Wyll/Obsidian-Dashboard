@@ -16,7 +16,7 @@ function render(view: View, backLabel: string | null) {
     case "graph":
       return <GraphScreen backLabel={backLabel} />;
     case "search":
-      return <SearchScreen backLabel={backLabel} />;
+      return <SearchScreen backLabel={backLabel} initial={view.q} />;
   }
 }
 

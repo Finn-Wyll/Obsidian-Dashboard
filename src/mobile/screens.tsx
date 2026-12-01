@@ -41,6 +41,8 @@ import { useVaultDeck } from "../components/dashboard/Dashboard";
 import { EXPORTS, exportNote, importFiles, pickImport } from "../lib/exchange/io";
 import { EXPORT_ICONS } from "../components/ExportMenu";
 import { MoveList } from "../components/MoveDialog";
+import { headingsOf, Outline } from "../components/Outline";
+import { openFind } from "../components/FindBar";
 import { bookmarkedPaths, isBookmarked, toggleBookmark, useBookmarks } from "../lib/vault/bookmarks";
 import { newPageFromTemplate, openDailyNote, templateName, templatesNow } from "../lib/vault/daily";
 
@@ -302,6 +304,14 @@ function InfoSheet({ path, onClose }: { path: string; onClose: () => void }) {
           </button>
         ))}
       </div>
+      {note && headingsOf(note.content).length > 0 && (
+        <>
+          <div className="m-group-label">Outline</div>
+          <div className="m-group m-outline">
+            <Outline path={path} onPick={onClose} />
+          </div>
+        </>
+      )}
       <div className="m-group-label">Links on this page</div>
       <div className="m-group">
         {!note?.links.length && <div className="m-cell m-muted">Type [[ in the page to link another page.</div>}
@@ -322,7 +332,9 @@ function InfoSheet({ path, onClose }: { path: string; onClose: () => void }) {
           <div className="m-group-label">Tags</div>
           <div className="tag-list" style={{ padding: "0 20px" }}>
             {note.tags.map((t) => (
-              <span key={t} className="chip tag">#{t}</span>
+              <button key={t} className="chip tag" onClick={() => (onClose(), useVault.getState().navigate({ kind: "search", q: `#${t}` }))}>
+                #{t}
+              </button>
             ))}
           </div>
         </>
@@ -369,6 +381,10 @@ export function PageScreen({ path, backLabel }: { path: string; backLabel: strin
             <button className="m-cell" onClick={() => (setMore(false), setRenaming(true))}>
               <span className="m-cell-icon"><PencilSimple size={21} /></span>
               <span className="m-cell-title">Rename</span>
+            </button>
+            <button className="m-cell" onClick={() => (setMore(false), openFind())}>
+              <span className="m-cell-icon"><MagnifyingGlass size={21} /></span>
+              <span className="m-cell-title">Find in page</span>
             </button>
             <button className="m-cell" onClick={() => (setMore(false), toggleBookmark(path))}>
               <span className="m-cell-icon"><BookmarkSimple size={21} /></span>
@@ -451,21 +467,21 @@ export function GraphScreen({ backLabel }: { backLabel: string | null }) {
 
 // ---------------------------------------------------------------------------
 
-export function SearchScreen({ backLabel }: { backLabel: string | null }) {
+export function SearchScreen({ backLabel, initial = "" }: { backLabel: string | null; initial?: string }) {
   const notes = useVault((s) => s.notes);
-  const [q, setQ] = useState("");
+  const [q, setQ] = useState(initial);
   const hits = useMemo(() => searchNotes(notes, q), [notes, q]);
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
     // Focus after the push transition so the keyboard doesn't fight the slide.
-    const t = setTimeout(() => input.current?.focus(), 320);
+    const t = setTimeout(() => !initial && input.current?.focus(), 320);
     return () => clearTimeout(t);
   }, []);
   return (
     <Screen title="Search" backLabel={backLabel} largeTitle={false}>
       <div className="m-search-bar">
         <MagnifyingGlass size={17} />
-        <input ref={input} type="search" placeholder="Pages and text" value={q} onChange={(e) => setQ(e.target.value)} enterKeyHint="search" />
+        <input ref={input} type="search" placeholder="Pages, text and #tags" value={q} onChange={(e) => setQ(e.target.value)} enterKeyHint="search" />
       </div>
       <div className="m-group">
         {!q && <div className="m-group-label inside">Recent</div>}

@@ -30,6 +30,7 @@ import { backend } from "../../lib/backend";
 import { newBaseYaml } from "../../lib/bases/base";
 import { currentFolder, prefs } from "../../lib/prefs";
 import { templateBlocks, templateName, templatesNow } from "../../lib/vault/daily";
+import { formatDate } from "../../lib/vault/periodic";
 import { linkTarget, useVault } from "../../lib/vault/store";
 import type { Editor } from "./schema";
 import { linkMode } from "./linkMode";
@@ -103,19 +104,49 @@ function pickFile(accept: string): Promise<File | null> {
   });
 }
 
-async function insertAttachment(editor: Editor, accept: string) {
-  const file = await pickFile(accept);
-  const v = useVault.getState().vault;
-  if (!file || !v) return;
+/** Saves a file into the vault's attachment folder (Obsidian's setting) and returns its path. */
+export async function saveAttachment(file: File): Promise<string> {
+  const v = useVault.getState().vault!;
   const folder = await attachmentFolder();
   const existing = new Set(useVault.getState().files.map((f) => f.path.toLowerCase()));
-  const dot = file.name.lastIndexOf(".");
-  const stem = dot > 0 ? file.name.slice(0, dot) : file.name;
-  const ext = dot > 0 ? file.name.slice(dot) : "";
-  let path = [folder, file.name].filter(Boolean).join("/");
+  // Clipboard images arrive as "image.png"; name them like Obsidian does.
+  let name = file.name;
+  if (!name || /^image\.\w+$/i.test(name)) {
+    const ext = (file.type.split("/")[1] ?? "png").replace("jpeg", "jpg").replace(/\+.*/, "");
+    name = `Pasted image ${formatDate(new Date(), "YYYYMMDDHHmmss")}.${ext}`;
+  }
+  const dot = name.lastIndexOf(".");
+  const stem = dot > 0 ? name.slice(0, dot) : name;
+  const ext = dot > 0 ? name.slice(dot) : "";
+  let path = [folder, name].filter(Boolean).join("/");
   for (let i = 1; existing.has(path.toLowerCase()); i++) path = [folder, `${stem} ${i}${ext}`].filter(Boolean).join("/");
   await backend.writeBinary(v.path, path, new Uint8Array(await file.arrayBuffer()));
   await useVault.getState().refreshFiles();
+  return path;
+}
+
+/** Saves files and adds them as embeds after the block with the caret. */
+export async function insertFiles(editor: Editor, files: File[]) {
+  if (!files.length || !useVault.getState().vault) return;
+  let at = editor.getTextCursorPosition().block;
+  for (const file of files) {
+    const path = await saveAttachment(file);
+    const block = { type: "embed", props: { target: linkTarget(path), alias: "", syntax: "wiki" } };
+    const empty = at.type === "paragraph" && !(at.content as unknown[] | undefined)?.length;
+    if (empty) {
+      editor.replaceBlocks([at], [block] as never);
+      at = editor.getTextCursorPosition().block;
+    } else {
+      const [added] = editor.insertBlocks([block] as never, at, "after");
+      at = added as typeof at;
+    }
+  }
+}
+
+async function insertAttachment(editor: Editor, accept: string) {
+  const file = await pickFile(accept);
+  if (!file || !useVault.getState().vault) return;
+  const path = await saveAttachment(file);
   insertOrUpdateBlockForSlashMenu(editor, { type: "embed", props: { target: linkTarget(path), alias: "", syntax: "wiki" } });
 }
 

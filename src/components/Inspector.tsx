@@ -3,6 +3,8 @@ import { useMemo, useState } from "react";
 import { splitFrontmatter } from "../lib/markdown/note";
 import { useVault } from "../lib/vault/store";
 import { GraphCanvas } from "./GraphCanvas";
+import { headingsOf, Outline } from "./Outline";
+import { openTag } from "./CommandPalette";
 import { useGraphSettings } from "./GraphView";
 
 const NONE: string[] = [];
@@ -54,6 +56,13 @@ export function Inspector({ path }: { path: string }) {
         <GraphCanvas settings={local} focus={{ path, depth }} compact />
       </div>
 
+      {note && headingsOf(note.content).length > 0 && (
+        <>
+          <h3>Outline</h3>
+          <Outline path={path} />
+        </>
+      )}
+
       <h3>Backlinks {backlinks.length > 0 && <span>{backlinks.length}</span>}</h3>
       {backlinks.length === 0 && <div className="muted">No other pages link here yet.</div>}
       {backlinks.map((b) => (
@@ -86,9 +95,9 @@ export function Inspector({ path }: { path: string }) {
           <h3>Tags</h3>
           <div className="tag-list">
             {note.tags.map((t) => (
-              <span key={t} className="chip tag">
+              <button key={t} className="chip tag" title={`Pages tagged #${t}`} onClick={() => openTag(t)}>
                 #{t}
-              </span>
+              </button>
             ))}
           </div>
         </>

@@ -23,7 +23,7 @@ export type View =
   /** A folder listing (phone layout). */
   | { kind: "folder"; path: string }
   /** Search screen (phone layout). */
-  | { kind: "search" };
+  | { kind: "search"; q?: string };
 
 let viewId = 1;
 

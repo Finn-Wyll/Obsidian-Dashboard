@@ -1858,3 +1858,115 @@ table.base-table td input {
   background: var(--bg-active);
   color: var(--text);
 }
+
+/* Find in page */
+.find-bar {
+  position: sticky;
+  top: 8px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: min(420px, 100%);
+  margin: 0 0 -42px auto;
+  padding: 0 6px 0 12px;
+  height: 38px;
+  border-radius: 11px;
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow-menu);
+  color: var(--text-3);
+  transform-origin: 100% 0;
+}
+
+.find-bar input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 13.5px;
+}
+
+.find-count {
+  font-size: 12px;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+::highlight(find) {
+  background-color: color-mix(in srgb, #ffd400 45%, transparent);
+  color: inherit;
+}
+
+::highlight(find-current) {
+  background-color: #ff9f0a;
+  color: #000;
+}
+
+:root.mobile .find-bar {
+  top: 6px;
+  width: 100%;
+  height: 44px;
+  margin-bottom: 8px;
+}
+
+:root.mobile .find-bar input {
+  font-size: 17px;
+}
+
+/* Outline */
+.outline {
+  display: grid;
+  gap: 1px;
+  margin: 0 -6px 6px;
+}
+
+.outline-row {
+  display: block;
+  width: 100%;
+  min-height: 26px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  text-align: left;
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.outline-row[data-level="0"] {
+  font-weight: 600;
+}
+
+.outline-row:not([data-level="0"]) {
+  color: var(--text-2);
+}
+
+.outline-row:hover {
+  background: var(--bg-hover);
+}
+
+button.chip.tag {
+  cursor: pointer;
+}
+
+button.chip.tag:hover {
+  filter: brightness(0.95);
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+
+.inspector .outline {
+  margin: 0 8px 8px;
+}
+
+:root.mobile .move-row[data-selected="true"]:not(:active) {
+  background: transparent;
+}
+
+:root.mobile .move-row:active:not(:disabled) {
+  background: var(--bg-active);
+}

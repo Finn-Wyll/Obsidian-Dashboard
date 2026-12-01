@@ -19,13 +19,15 @@ function findSnippet(text: string, q: string): [string, string, string] | undefi
 /** Title matches first, then text matches; recent pages when the query is empty. */
 export function searchNotes(notes: Record<string, Note>, query: string, limit = 40): SearchHit[] {
   const q = query.trim().toLowerCase();
+  const tag = q.match(/^#([^\s#]+)$/)?.[1];
   return Object.values(notes)
+    .filter((n) => !tag || n.tags.some((t) => t.toLowerCase() === tag || t.toLowerCase().startsWith(tag + "/")))
     .map((n) => {
       const title = n.path.split("/").pop()!.replace(/\.(md|base)$/i, "");
       const lower = title.toLowerCase();
       let score = -1;
       let snippet: SearchHit["snippet"];
-      if (!q) score = 10 - Math.min(9, (Date.now() - n.mtime) / 864e5);
+      if (!q || tag) score = 10 - Math.min(9, (Date.now() - n.mtime) / 864e5);
       else if (lower === q) score = 100;
       else if (lower.startsWith(q)) score = 80;
       else if (lower.includes(q)) score = 60;

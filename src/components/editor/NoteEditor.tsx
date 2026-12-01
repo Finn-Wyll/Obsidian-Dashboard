@@ -10,7 +10,7 @@ import { serializeBody } from "../../lib/markdown/note";
 import { linkTarget, useVault } from "../../lib/vault/store";
 import { useEffectiveScheme } from "../../lib/skins/registry";
 import { LinkMenu, SlashMenu, type LinkItem } from "./Menus";
-import { filterSlashItems, getSlashItems } from "./slashItems";
+import { filterSlashItems, getSlashItems, insertFiles } from "./slashItems";
 import { linkMode } from "./linkMode";
 import { schema, type Editor } from "./schema";
 import { FormatBar, NotionSideMenu } from "./Toolbars";
@@ -176,7 +176,35 @@ export function NoteEditor({
   };
 
   return (
-    <div onKeyDownCapture={onKeyDownCapture} spellCheck={spellcheck}>
+    <div
+      onKeyDownCapture={onKeyDownCapture}
+      spellCheck={spellcheck}
+      onPasteCapture={(e) => {
+        // Pasted screenshots and files become vault attachments, like in Obsidian.
+        const files = [...e.clipboardData.files];
+        if (!files.length || e.clipboardData.getData("text/plain")) return;
+        e.preventDefault();
+        e.stopPropagation();
+        void insertFiles(editor, files);
+      }}
+      onDropCapture={(e) => {
+        const files = [...e.dataTransfer.files];
+        if (!files.length) return;
+        e.preventDefault();
+        e.stopPropagation();
+        // Put the caret where the files were dropped first.
+        const hit = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>(".bn-block-outer");
+        const id = hit?.dataset.id;
+        if (id) {
+          try {
+            editor.setTextCursorPosition(id, "end");
+          } catch {
+            /* not a text block */
+          }
+        }
+        void insertFiles(editor, files);
+      }}
+    >
     <BlockNoteView
       editor={editor as never}
       theme={scheme}

@@ -1,3 +1,4 @@
+import { FindBar } from "./FindBar";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { parseNote, serializeBody, stringifyProperties, type Properties } from "../lib/markdown/note";
 import { useVault } from "../lib/vault/store";
@@ -96,6 +97,7 @@ export function NotePage({ path, mobile = false, editorOut }: { path: string; mo
 
   return (
     <div className="page" ref={pageRef}>
+      <FindBar root={pageRef} />
       <Title path={path} onEnter={() => editorRef.current?.focus()} />
       <div className="page-meta">
         {parsed.frontmatterInvalid ? (

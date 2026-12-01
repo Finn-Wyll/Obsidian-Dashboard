@@ -888,3 +888,15 @@ html.mobile .dialog.settings {
   display: flex;
   align-items: center;
 }
+
+.m-outline .outline {
+  margin: 0;
+  padding: 6px;
+}
+
+.m-outline .outline-row {
+  min-height: 40px;
+  font-size: 16px;
+  padding-top: 9px;
+  padding-bottom: 9px;
+}

@@ -3,6 +3,7 @@ import SwiftUI
 /// Every to-do in the vault (Obsidian Tasks syntax), grouped by when it's due.
 struct TasksView: View {
   @EnvironmentObject private var engine: Engine
+  @Environment(\.theme) private var theme
   @State private var data: TasksData?
   @State private var draft = ""
   @State private var showDone = false
@@ -19,18 +20,20 @@ struct TasksView: View {
             .onSubmit(add)
         }
       }
+      .themedRow(theme)
       if let data {
         ForEach(data.groups) { group in
           Section {
             ForEach(group.tasks) { task in TaskRow(task: task, showPage: true) }
           } header: {
             HStack {
-              Text(group.title)
+              Text(theme.title(group.title))
                 .foregroundStyle(group.id == "overdue" ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary))
               Spacer()
               Text("\(group.tasks.count)").monospacedDigit()
             }
           }
+          .themedRow(theme)
         }
         if data.open == 0 {
           ContentUnavailableView {
@@ -44,14 +47,16 @@ struct TasksView: View {
           Section(isExpanded: $showDone) {
             ForEach(data.done) { task in TaskRow(task: task, showPage: true) }
           } header: {
-            Text("Completed  \(data.done.count)")
+            Text(theme.title("Completed") + "  \(data.done.count)")
           }
+          .themedRow(theme)
         }
       }
     }
     .listStyle(.insetGrouped)
     .listSectionSpacing(.compact)
-    .navigationTitle("Tasks")
+    .themedList(theme)
+    .navigationTitle(theme.title("Tasks"))
     .overlay { if data == nil { ProgressView() } }
     .refreshable { await engine.run("rescan") }
     .task(id: engine.revision) {
@@ -70,6 +75,7 @@ struct TasksView: View {
 /// A to-do: tick it in place, tap it to open its page.
 struct TaskRow: View {
   @EnvironmentObject private var engine: Engine
+  @Environment(\.theme) private var theme
   let task: TaskItem
   var showPage = false
   /// Ticked here, before the vault has caught up (so the tick shows at once).
@@ -108,7 +114,7 @@ struct TaskRow: View {
               Text("High").foregroundStyle(.orange)
             }
             if showPage {
-              Label(task.page, systemImage: "doc.text")
+              Label(task.page, systemImage: theme.icon(.page))
                 .labelStyle(.titleAndIcon)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)

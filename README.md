@@ -6,7 +6,7 @@ Built with Tauri 2 (Rust) and React. macOS is the focus; Windows and Linux build
 
 ## What you get
 
-- **Vault dashboard**: the start page shows every vault as a large card in a carousel, with the one you used last in the centre. Drag, flick, scroll or use the arrow keys, and press Return to open. The cards follow your skin: save slots in *Level Up*, wardrobes in *Glam*, dossiers in *Redline* and jigsaw pieces in *Into Place*. New vaults you create are added to Obsidian's vault list. To skip the dashboard, go to Settings, Pages and vaults.
+- **Vault dashboard**: the start page shows every vault as a large card in a carousel, with the one you used last in the centre. Drag, flick, scroll or use the arrow keys, and press Return to open. The cards follow your skin: save slots in *Level Up*, wardrobes in *Glam* and dossiers in *Redline*. New vaults you create are added to Obsidian's vault list. To skip the dashboard, go to Settings, Pages and vaults.
 - **Notion-style editor**
   - Type `/` for a grouped block menu with icons and Markdown hints. Your recently used blocks are pinned at the top, and you close it with Esc.
   - "Press / to insert blocks" placeholders.
@@ -37,7 +37,7 @@ Built with Tauri 2 (Rust) and React. macOS is the focus; Windows and Linux build
   - Back and forward buttons.
   - ⌘K search across titles and text.
   - Live reload when you edit the same file in Obsidian.
-- **Skins**: *Paper* (default; native, quiet, light and dark), *Redline* (neon-noir HUD), *Level Up* (comic and arcade), *Glam* (hot pink and glossy) and *Into Place* (wax rainbows and falling pieces), plus your own.
+- **Skins**: *Paper* (default; native, quiet, light and dark), *Redline* (neon-noir HUD), *Level Up* (comic and arcade) and *Glam* (hot pink and glossy), plus your own.
 
 ## iPhone app
 
@@ -150,11 +150,6 @@ A skin restyles the app through CSS tokens and replaces its animations through n
   - hot pink, glossy pill buttons and rounded type, in light and dark
   - bouncy springs and sparkle bursts
   - a gloss shine sweeps across buttons every few seconds
-- **Into Place**, inspired by *Jigsaw Falling Into Place* and the *In Rainbows* era:
-  - melted-wax rainbow edges on black, with condensed caps
-  - pages and lists fall in like jigsaw pieces and settle into place
-  - wax drips run down from the top edge now and then
-  - a deleted page breaks into falling pieces
 
 **Custom skins** are folders in `~/Library/Application Support/Inkwell/skins/`. Use **Settings → Open skins folder**, then **Reload skins**. Each folder holds:
 

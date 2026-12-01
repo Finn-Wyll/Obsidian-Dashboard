@@ -4,13 +4,14 @@ import SwiftUI
 struct SearchView: View {
   @EnvironmentObject private var engine: Engine
   @EnvironmentObject private var nav: Navigator
+  @Environment(\.theme) private var theme
   @State private var data: SearchData?
 
   var body: some View {
     List {
       if nav.searchText.trimmingCharacters(in: .whitespaces).isEmpty {
         if let tags = data?.tags, !tags.isEmpty {
-          Section("Tags") {
+          Section(theme.title("Tags")) {
             ForEach(tags) { tag in
               Button {
                 nav.searchText = "#" + tag.tag
@@ -24,6 +25,7 @@ struct SearchView: View {
               }
             }
           }
+          .themedRow(theme)
         }
       } else if let hits = data?.hits {
         if hits.isEmpty {
@@ -45,11 +47,13 @@ struct SearchView: View {
             }
             .padding(.vertical, 2)
           }
+          .themedRow(theme)
         }
       }
     }
     .listStyle(.insetGrouped)
-    .navigationTitle("Search")
+    .themedList(theme)
+    .navigationTitle(theme.title("Search"))
     .searchable(text: $nav.searchText, placement: .navigationBarDrawer(displayMode: .always), prompt: "Pages, text, #tags")
     .autocorrectionDisabled()
     .textInputAutocapitalization(.never)

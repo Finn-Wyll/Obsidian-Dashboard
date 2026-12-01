@@ -14,7 +14,6 @@ import "./styles/capture.css";
 import "./styles/skins/redline.css";
 import "./styles/skins/levelup.css";
 import "./styles/skins/glam.css";
-import "./styles/skins/intoplace.css";
 
 if (isTauri) document.documentElement.classList.add("native");
 

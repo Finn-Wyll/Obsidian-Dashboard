@@ -180,34 +180,3 @@
 :root[data-skin="glam"] .note-editor .bn-block-content[data-content-type="numberedListItem"]::before {
   font-weight: 800;
 }
-
-/* ------------------------------------------------------------------ */
-/* Into Place: every bullet a different wax colour, like pieces.      */
-
-:root[data-skin="intoplace"] .note-editor {
-  --list-bullet-1: "●";
-  --list-bullet-2: "●";
-  --list-bullet-3: "●";
-  --list-number: var(--wax-yolk);
-  --check-radius: 5px;
-  --check-border: 1.5px solid rgba(244, 237, 227, 0.3);
-  --check-on: linear-gradient(135deg, var(--wax-red), var(--wax-orange) 55%, var(--wax-yolk));
-  --check-tick: #1a0f05;
-}
-
-:root[data-skin="intoplace"] .note-editor .bn-block-content[data-content-type="bulletListItem"]::before {
-  font-size: 0.78em;
-  color: var(--wax-orange);
-}
-
-:root[data-skin="intoplace"] .note-editor .bn-block-outer:nth-child(7n + 2) > .bn-block > .bn-block-content[data-content-type="bulletListItem"]::before { color: var(--wax-yolk); }
-:root[data-skin="intoplace"] .note-editor .bn-block-outer:nth-child(7n + 3) > .bn-block > .bn-block-content[data-content-type="bulletListItem"]::before { color: var(--wax-moss); }
-:root[data-skin="intoplace"] .note-editor .bn-block-outer:nth-child(7n + 4) > .bn-block > .bn-block-content[data-content-type="bulletListItem"]::before { color: var(--wax-blue); }
-:root[data-skin="intoplace"] .note-editor .bn-block-outer:nth-child(7n + 5) > .bn-block > .bn-block-content[data-content-type="bulletListItem"]::before { color: var(--wax-violet); }
-:root[data-skin="intoplace"] .note-editor .bn-block-outer:nth-child(7n + 6) > .bn-block > .bn-block-content[data-content-type="bulletListItem"]::before { color: var(--wax-plum); }
-:root[data-skin="intoplace"] .note-editor .bn-block-outer:nth-child(7n + 7) > .bn-block > .bn-block-content[data-content-type="bulletListItem"]::before { color: var(--wax-red); }
-
-:root[data-skin="intoplace"] .note-editor .bn-block-content[data-content-type="numberedListItem"]::before {
-  font-stretch: condensed;
-  font-weight: 500;
-}

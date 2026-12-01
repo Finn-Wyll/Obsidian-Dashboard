@@ -41,6 +41,12 @@ shot 3-page -InkwellTab pages -InkwellOpen Welcome.md
 shot 4-tasks -InkwellTab tasks
 shot 5-search -InkwellTab search
 shot 6-graph -InkwellTab pages -InkwellOpen graph
+shot 8-vaults -InkwellVaults YES
+shot 9-today-redline -InkwellSkin redline
+shot 10-pages-levelup -InkwellTab pages -InkwellSkin levelup
+shot 11-vaults-glam -InkwellSkin glam -InkwellVaults YES
+shot 12-page-redline -InkwellSkin redline -InkwellTab pages -InkwellOpen Welcome.md
+shot 13-settings-paper -InkwellSkin paper
 xcrun simctl ui "$device" appearance dark
 shot 7-page-dark -InkwellTab pages -InkwellOpen "Projects/Garden redesign.md" -InkwellDump YES
 cat "$data/Documents/layout.json" || true; echo

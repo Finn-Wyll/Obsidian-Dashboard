@@ -7,6 +7,7 @@ struct FolderView: View {
   @EnvironmentObject private var engine: Engine
   @EnvironmentObject private var nav: Navigator
   @EnvironmentObject private var library: VaultLibrary
+  @Environment(\.theme) private var theme
   let path: String
   @State private var listing: FolderListing?
   @State private var templates: [TemplateItem] = []
@@ -46,6 +47,7 @@ struct FolderView: View {
             Divider()
             Button("Delete", systemImage: "trash", role: .destructive) { deleting = entry }
           }
+          .themedRow(theme)
         }
         if listing.entries.isEmpty {
           ContentUnavailableView {
@@ -58,12 +60,13 @@ struct FolderView: View {
       }
     }
     .listStyle(.insetGrouped)
-    .navigationTitle(path.isEmpty ? (library.current?.name ?? "Pages") : nameOf(path))
+    .themedList(theme)
+    .navigationTitle(theme.title(path.isEmpty ? (library.current?.name ?? "Pages") : nameOf(path)))
     .toolbar {
       if path.isEmpty {
         ToolbarItem(placement: .topBarLeading) {
           NavigationLink(value: Route.graph) {
-            Image(systemName: "point.3.connected.trianglepath.dotted")
+            Image(systemName: theme.icon(.graph))
           }
           .accessibilityLabel("Graph")
         }
@@ -133,6 +136,7 @@ struct FolderView: View {
 }
 
 struct EntryRow: View {
+  @Environment(\.theme) private var theme
   let entry: FolderEntry
 
   var body: some View {
@@ -149,7 +153,7 @@ struct EntryRow: View {
           if entry.bookmarked {
             Image(systemName: "bookmark.fill")
               .font(.caption2)
-              .foregroundStyle(.orange)
+              .foregroundStyle(theme.styled ? theme.accent : .orange)
           }
         }
         if entry.isFolder {
@@ -169,9 +173,9 @@ struct EntryRow: View {
 
   private var icon: String {
     switch entry.kind {
-    case "folder": return "folder.fill"
-    case "base": return "tablecells"
-    default: return "doc.text"
+    case "folder": return theme.icon(.folder)
+    case "base": return theme.icon(.base)
+    default: return theme.icon(.page)
     }
   }
 }
@@ -181,6 +185,7 @@ struct MovePicker: View {
   @EnvironmentObject private var engine: Engine
   @Environment(\.dismiss) private var dismiss
   let path: String
+  @Environment(\.theme) private var theme
   @State private var folders: [String] = []
 
   var body: some View {
@@ -195,7 +200,7 @@ struct MovePicker: View {
           }
         } label: {
           HStack(spacing: 12) {
-            Image(systemName: folder.isEmpty ? "tray.full" : "folder")
+            Image(systemName: folder.isEmpty ? "tray.full" : theme.icon(.folder))
               .foregroundStyle(.tint)
             Text(folder.isEmpty ? "Vault Root" : folder)
               .foregroundStyle(.primary)
@@ -207,7 +212,9 @@ struct MovePicker: View {
           .padding(.leading, CGFloat(folder.split(separator: "/").count > 1 ? (folder.split(separator: "/").count - 1) * 14 : 0))
         }
         .disabled(here || inside)
+        .themedRow(theme)
       }
+      .themedList(theme)
       .navigationTitle("Move “\(nameOf(path))”")
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {

@@ -122,6 +122,7 @@ struct PageView: View {
 /// Outline, links in and out, tags and counts for a page.
 struct PageInfoSheet: View {
   @EnvironmentObject private var engine: Engine
+  @Environment(\.theme) private var theme
   @Environment(\.dismiss) private var dismiss
   let path: String
   let open: (Route) -> Void
@@ -130,61 +131,65 @@ struct PageInfoSheet: View {
   var body: some View {
     NavigationStack {
       List {
-        if let info {
-          Section {
-            LabeledContent("Words", value: info.words.formatted())
-            LabeledContent("Edited", value: Date(timeIntervalSince1970: info.mtime / 1000).formatted(date: .abbreviated, time: .shortened))
-            if !info.folder.isEmpty { LabeledContent("Folder", value: info.folder) }
-          }
-          if !info.outline.isEmpty {
-            Section("Outline") {
-              ForEach(info.outline) { h in
-                Button {
-                  Task { await engine.run("scrollToHeading", ["level": h.level, "text": h.text, "nth": h.nth]) }
-                  dismiss()
-                } label: {
-                  Text(h.text)
-                    .font(h.level <= 1 ? .body.weight(.semibold) : .body)
-                    .foregroundStyle(.primary)
-                    .padding(.leading, CGFloat(max(0, h.level - 1)) * 14)
-                }
-              }
+        Group {
+          if let info {
+            Section {
+              LabeledContent("Words", value: info.words.formatted())
+              LabeledContent("Edited", value: Date(timeIntervalSince1970: info.mtime / 1000).formatted(date: .abbreviated, time: .shortened))
+              if !info.folder.isEmpty { LabeledContent("Folder", value: info.folder) }
             }
-          }
-          Section("Linked From") {
-            if info.backlinks.isEmpty {
-              Text("No pages link here yet.").foregroundStyle(.secondary)
-            }
-            ForEach(info.backlinks) { ref in
-              Button {
-                open(.page(ref.path))
-              } label: {
-                Label(ref.title, systemImage: "arrow.turn.down.left").foregroundStyle(.primary)
-              }
-            }
-          }
-          if !info.links.isEmpty {
-            Section("Links To") {
-              ForEach(info.links) { link in
-                if let target = link.path {
+            if !info.outline.isEmpty {
+              Section("Outline") {
+                ForEach(info.outline) { h in
                   Button {
-                    open(.page(target))
+                    Task { await engine.run("scrollToHeading", ["level": h.level, "text": h.text, "nth": h.nth]) }
+                    dismiss()
                   } label: {
-                    Label(link.title, systemImage: "arrow.up.right").foregroundStyle(.primary)
+                    Text(h.text)
+                      .font(h.level <= 1 ? .body.weight(.semibold) : .body)
+                      .foregroundStyle(.primary)
+                      .padding(.leading, CGFloat(max(0, h.level - 1)) * 14)
                   }
-                } else {
-                  Label(link.title, systemImage: "questionmark.circle").foregroundStyle(.secondary)
                 }
               }
             }
-          }
-          if !info.tags.isEmpty {
-            Section("Tags") {
-              Text(info.tags.map { "#" + $0 }.joined(separator: "  ")).foregroundStyle(.tint)
+            Section("Linked From") {
+              if info.backlinks.isEmpty {
+                Text("No pages link here yet.").foregroundStyle(.secondary)
+              }
+              ForEach(info.backlinks) { ref in
+                Button {
+                  open(.page(ref.path))
+                } label: {
+                  Label(ref.title, systemImage: "arrow.turn.down.left").foregroundStyle(.primary)
+                }
+              }
+            }
+            if !info.links.isEmpty {
+              Section("Links To") {
+                ForEach(info.links) { link in
+                  if let target = link.path {
+                    Button {
+                      open(.page(target))
+                    } label: {
+                      Label(link.title, systemImage: "arrow.up.right").foregroundStyle(.primary)
+                    }
+                  } else {
+                    Label(link.title, systemImage: "questionmark.circle").foregroundStyle(.secondary)
+                  }
+                }
+              }
+            }
+            if !info.tags.isEmpty {
+              Section("Tags") {
+                Text(info.tags.map { "#" + $0 }.joined(separator: "  ")).foregroundStyle(.tint)
+              }
             }
           }
         }
+        .themedRow(theme)
       }
+      .themedList(theme)
       .navigationTitle(info?.title ?? nameOf(path))
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
@@ -201,6 +206,7 @@ struct PageInfoSheet: View {
 /// Earlier versions of a page (kept on this device), with restore.
 struct HistoryView: View {
   @EnvironmentObject private var engine: Engine
+  @Environment(\.theme) private var theme
   @Environment(\.dismiss) private var dismiss
   let path: String
   @State private var versions: [Version]?
@@ -208,23 +214,27 @@ struct HistoryView: View {
   var body: some View {
     NavigationStack {
       List {
-        if let versions {
-          if versions.isEmpty {
-            ContentUnavailableView("No Earlier Versions", systemImage: "clock", description: Text("Versions are saved here as you edit this page."))
-          }
-          ForEach(versions) { v in
-            NavigationLink {
-              VersionPreview(path: path, version: v) { dismiss() }
-            } label: {
-              VStack(alignment: .leading, spacing: 2) {
-                Text(Date(timeIntervalSince1970: v.time / 1000).formatted(date: .abbreviated, time: .shortened))
-                Text("\(v.words) words").font(.footnote).foregroundStyle(.secondary)
+        Group {
+          if let versions {
+            if versions.isEmpty {
+              ContentUnavailableView("No Earlier Versions", systemImage: "clock", description: Text("Versions are saved here as you edit this page."))
+            }
+            ForEach(versions) { v in
+              NavigationLink {
+                VersionPreview(path: path, version: v) { dismiss() }
+              } label: {
+                VStack(alignment: .leading, spacing: 2) {
+                  Text(Date(timeIntervalSince1970: v.time / 1000).formatted(date: .abbreviated, time: .shortened))
+                  Text("\(v.words) words").font(.footnote).foregroundStyle(.secondary)
+                }
               }
             }
           }
         }
+        .themedRow(theme)
       }
-      .navigationTitle("Version History")
+      .themedList(theme)
+      .navigationTitle(theme.title("Version History"))
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {

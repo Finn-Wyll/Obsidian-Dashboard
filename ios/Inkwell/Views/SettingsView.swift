@@ -5,6 +5,7 @@ struct SettingsView: View {
   @EnvironmentObject private var engine: Engine
   @EnvironmentObject private var library: VaultLibrary
   @Environment(\.dismiss) private var dismiss
+  @Environment(\.theme) private var theme
 
   private static let callouts: [(String, String)] = [
     ("note", "Note"), ("info", "Info"), ("tip", "Tip"), ("success", "Success"), ("question", "Question"),
@@ -15,68 +16,72 @@ struct SettingsView: View {
   var body: some View {
     NavigationStack {
       Form {
-        if let s = engine.settings {
-          Section {
-            ForEach(s.skins) { skin in
-              Button {
-                Task { await apply("setSkin", ["id": skin.id]) }
-              } label: {
-                SkinRow(skin: skin, selected: skin.id == s.skin)
+        Group {
+          if let s = engine.settings {
+            Section {
+              ForEach(s.skins) { skin in
+                Button {
+                  Task { await apply("setSkin", ["id": skin.id]) }
+                } label: {
+                  SkinRow(skin: skin, selected: skin.id == s.skin)
+                }
+              }
+            } header: {
+              Text("Skin")
+            } footer: {
+              Text("Skins change the page’s type, colour and motion, here and on your Mac.")
+            }
+
+            Section {
+              Picker("Appearance", selection: Binding(get: { s.scheme }, set: { v in Task { await apply("setScheme", ["scheme": v]) } })) {
+                Text("Automatic").tag("system")
+                Text("Light").tag("light")
+                Text("Dark").tag("dark")
+              }
+              .pickerStyle(.segmented)
+              .disabled(s.forced != nil)
+            } footer: {
+              if let forced = s.forced {
+                Text("This skin is always \(forced).")
               }
             }
-          } header: {
-            Text("Skin")
-          } footer: {
-            Text("Skins change the page’s type, colour and motion, here and on your Mac.")
+
+            Section("Editor") {
+              Picker("New Callouts", selection: pref(\.calloutType, "calloutType")) {
+                ForEach(Self.callouts, id: \.0) { Text($0.1).tag($0.0) }
+              }
+              Toggle("Callout Title Line", isOn: pref(\.calloutTitled, "calloutTitled"))
+              Picker("Callouts Can Fold", selection: pref(\.calloutFold, "calloutFold")) {
+                Text("No").tag("")
+                Text("Open").tag("+")
+                Text("Closed").tag("-")
+              }
+              Toggle("Toggles Start Closed", isOn: pref(\.toggleCollapsed, "toggleCollapsed"))
+              Toggle("Spell Check", isOn: pref(\.spellcheck, "spellcheck"))
+            }
+          }
+
+          if let vault = library.current {
+            Section("Vault") {
+              LabeledContent("Name", value: vault.name)
+              LabeledContent("Location", value: vault.isLocal ? "On My iPhone" : vault.url.deletingLastPathComponent().lastPathComponent)
+              Button("Switch Vault") {
+                dismiss()
+                library.close()
+              }
+            }
           }
 
           Section {
-            Picker("Appearance", selection: Binding(get: { s.scheme }, set: { v in Task { await apply("setScheme", ["scheme": v]) } })) {
-              Text("Automatic").tag("system")
-              Text("Light").tag("light")
-              Text("Dark").tag("dark")
-            }
-            .pickerStyle(.segmented)
-            .disabled(s.forced != nil)
+            LabeledContent("Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
           } footer: {
-            if let forced = s.forced {
-              Text("This skin is always \(forced).")
-            }
-          }
-
-          Section("Editor") {
-            Picker("New Callouts", selection: pref(\.calloutType, "calloutType")) {
-              ForEach(Self.callouts, id: \.0) { Text($0.1).tag($0.0) }
-            }
-            Toggle("Callout Title Line", isOn: pref(\.calloutTitled, "calloutTitled"))
-            Picker("Callouts Can Fold", selection: pref(\.calloutFold, "calloutFold")) {
-              Text("No").tag("")
-              Text("Open").tag("+")
-              Text("Closed").tag("-")
-            }
-            Toggle("Toggles Start Closed", isOn: pref(\.toggleCollapsed, "toggleCollapsed"))
-            Toggle("Spell Check", isOn: pref(\.spellcheck, "spellcheck"))
+            Text("Pages are plain Markdown files in your vault, so Obsidian and Inkwell can edit the same notes.")
           }
         }
-
-        if let vault = library.current {
-          Section("Vault") {
-            LabeledContent("Name", value: vault.name)
-            LabeledContent("Location", value: vault.isLocal ? "On My iPhone" : vault.url.deletingLastPathComponent().lastPathComponent)
-            Button("Switch Vault") {
-              dismiss()
-              library.close()
-            }
-          }
-        }
-
-        Section {
-          LabeledContent("Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
-        } footer: {
-          Text("Pages are plain Markdown files in your vault, so Obsidian and Inkwell can edit the same notes.")
-        }
+        .themedRow(theme)
       }
-      .navigationTitle("Settings")
+      .themedList(theme)
+      .navigationTitle(theme.title("Settings"))
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
         ToolbarItem(placement: .confirmationAction) {

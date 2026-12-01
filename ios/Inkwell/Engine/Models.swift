@@ -157,10 +157,37 @@ struct EngineSettings: Decodable {
   let text: String?
   let skins: [Skin]
   let prefs: Prefs
+  let theme: ThemeTokens?
 
   var colorScheme: ColorScheme { effective == "dark" ? .dark : .light }
   var accentColor: Color { Color(css: accent) ?? .accentColor }
   var backgroundColor: Color? { background.flatMap { Color(css: $0) } }
+}
+
+/// CSS design tokens of the active skin (src/embed/api.ts themeTokens).
+struct ThemeTokens: Decodable, Equatable {
+  let bg: String
+  let elevated: String
+  let subtle: String
+  let text: String
+  let text2: String
+  let text3: String
+  let border: String
+  let borderStrong: String
+  let accent: String
+  let accentText: String
+  let accentSoft: String
+  let tagText: String
+  let fontUi: String
+  let fontDisplay: String
+  let radius: Double
+}
+
+struct VaultStat: Decodable {
+  let opened: Double
+  let pages: Int
+  let folders: Int
+  let recent: [String]
 }
 
 struct ToastItem: Identifiable, Equatable {

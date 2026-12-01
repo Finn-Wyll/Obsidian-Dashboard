@@ -16,8 +16,31 @@ import { appendToDaily, dailyNotePath, ensureDailyNote, newPageFromTemplate, tem
 import { listVersions, restoreVersion } from "../lib/vault/history";
 import { formatDate } from "../lib/vault/periodic";
 import { searchNotes } from "../lib/vault/search";
-import { useVault } from "../lib/vault/store";
+import { useVault, vaultStats } from "../lib/vault/store";
 import { bucketOf, taskLabel, toggleTaskIn, type Task } from "../lib/vault/tasks";
+
+/** The active skin's design tokens, so the native screens can wear the skin too. */
+function themeTokens() {
+  const cs = getComputedStyle(document.documentElement);
+  const v = (name: string) => cs.getPropertyValue(name).trim();
+  return {
+    bg: v("--bg"),
+    elevated: v("--bg-elevated"),
+    subtle: v("--bg-subtle"),
+    text: v("--text"),
+    text2: v("--text-2"),
+    text3: v("--text-3"),
+    border: v("--border"),
+    borderStrong: v("--border-strong"),
+    accent: v("--accent"),
+    accentText: v("--accent-text"),
+    accentSoft: v("--accent-soft"),
+    tagText: v("--tag-text"),
+    fontUi: v("--font-ui"),
+    fontDisplay: v("--font-display"),
+    radius: parseFloat(v("--r-lg")) || 0,
+  };
+}
 
 /** What the engine page shows: nothing, a page (the editor), or the graph. */
 export const useShown = create<{ mode: "blank" | "page" | "graph"; path: string; seq: number }>(() => ({ mode: "blank", path: "", seq: 0 }));
@@ -89,7 +112,9 @@ function taskJson(t: Task) {
 
 const s = () => useVault.getState();
 /** Resolves once the skin controller has applied a change (two frames). */
-const painted = () => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+// Timers, not animation frames: while a native screen covers the editor the
+// web view isn't on screen, and WebKit doesn't run animation frames then.
+const painted = () => new Promise<void>((r) => setTimeout(r, 60));
 
 type Args = Record<string, unknown>;
 const str = (a: Args, k: string) => String(a[k] ?? "");
@@ -332,11 +357,16 @@ export const api: Record<string, (a: Args) => unknown> = {
 
   // ------------------------------------------------------------ settings
 
+  /** Pages, folders and last-opened time per vault (recorded when a vault opens). */
+  vaultStats() {
+    return vaultStats();
+  },
+
   settings() {
     const sk = useSkin.getState();
     const skin = activeSkin();
     return {
-      skin: sk.skinId,
+      skin: skin.id,
       scheme: sk.scheme,
       effective: effectiveScheme(),
       forced: skin.colorScheme ?? null,
@@ -344,6 +374,7 @@ export const api: Record<string, (a: Args) => unknown> = {
       // What the page behind the editor looks like right now, for the app's own surfaces.
       background: getComputedStyle(document.body).backgroundColor,
       text: getComputedStyle(document.body).color,
+      theme: themeTokens(),
       skins: allSkins().map((x) => ({ id: x.id, name: x.name, description: x.description, swatch: x.swatch, colorScheme: x.colorScheme ?? null })),
       prefs: { ...prefs(), setPref: undefined },
     };

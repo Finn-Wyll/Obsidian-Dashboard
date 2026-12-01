@@ -13,12 +13,13 @@ struct InkwellApp: App {
         .environmentObject(engine)
         .environmentObject(library)
         .environmentObject(nav)
-        .tint(engine.settings?.accentColor ?? .accentColor)
+        .themed(Theme(settings: engine.settings))
         .preferredColorScheme(engine.settings?.forced != nil || engine.settings?.scheme != "system" ? engine.settings?.colorScheme : nil)
         .onChange(of: phase) { _, now in
           // iOS gives no file watcher for other apps' folders: re-read on return.
           if now == .active, library.current != nil { Task { await engine.run("rescan") } }
         }
+        .onChange(of: engine.settings?.skin) { _, _ in applyAppIcon(for: Theme(settings: engine.settings)) }
     }
   }
 }
@@ -39,6 +40,8 @@ final class Navigator: ObservableObject {
   @Published var tab: AppTab = .today
   @Published var stacks: [AppTab: [Route]] = [:]
   @Published var searchText = ""
+  /// The vault switcher (Today's vault button).
+  @Published var showVaults = false
 
   init() {
     Engine.shared.onOpen = { [weak self] path in self?.push(.page(path)) }
@@ -124,6 +127,10 @@ extension RootView {
     case "search": nav.tab = .search
     default: break
     }
+    if let skin = defaults.string(forKey: "InkwellSkin") {
+      Task { engine.settings = try? await engine.call("setSkin", ["id": skin], as: EngineSettings.self) }
+    }
+    if defaults.bool(forKey: "InkwellVaults") { nav.showVaults = true }
     if let open = defaults.string(forKey: "InkwellOpen") {
       nav.push(open == "graph" ? .graph : .page(open))
     }
@@ -133,21 +140,22 @@ extension RootView {
 struct MainTabs: View {
   @EnvironmentObject private var nav: Navigator
   @EnvironmentObject private var engine: Engine
+  @Environment(\.theme) private var theme
   @State private var dueCount = 0
 
   var body: some View {
     TabView(selection: nav.selection) {
-      Tab("Today", systemImage: "sun.horizon", value: AppTab.today) {
+      Tab(theme.title("Today"), systemImage: theme.icon(.today), value: AppTab.today) {
         NavigationStack(path: nav.stack(.today)) {
           TodayView().routes()
         }
       }
-      Tab("Pages", systemImage: "doc.text", value: AppTab.pages) {
+      Tab(theme.title("Pages"), systemImage: theme.icon(.pages), value: AppTab.pages) {
         NavigationStack(path: nav.stack(.pages)) {
           FolderView(path: "").routes()
         }
       }
-      Tab("Tasks", systemImage: "checklist", value: AppTab.tasks) {
+      Tab(theme.title("Tasks"), systemImage: theme.icon(.tasks), value: AppTab.tasks) {
         NavigationStack(path: nav.stack(.tasks)) {
           TasksView().routes()
         }

@@ -5,6 +5,7 @@ import SwiftUI
 struct TodayView: View {
   @EnvironmentObject private var engine: Engine
   @EnvironmentObject private var nav: Navigator
+  @Environment(\.theme) private var theme
   @State private var data: TodayData?
   @State private var settings = false
   @State private var templates: [TemplateItem] = []
@@ -14,6 +15,7 @@ struct TodayView: View {
       Section {
         JotField()
       }
+      .themedRow(theme)
 
       if let data {
         Section {
@@ -26,6 +28,7 @@ struct TodayView: View {
           }
           .buttonStyle(.plain)
         }
+        .themedRow(theme)
 
         if !data.due.isEmpty {
           Section {
@@ -34,17 +37,18 @@ struct TodayView: View {
             }
           } header: {
             HStack {
-              Text("Due Today")
+              Text(theme.title("Due Today"))
               Spacer()
               Button("All Tasks") { nav.tab = .tasks }
                 .font(.footnote.weight(.semibold))
                 .textCase(nil)
             }
           }
+          .themedRow(theme)
         }
 
         if !data.recent.isEmpty {
-          Section("Jump Back In") {
+          Section(theme.title("Jump Back In")) {
             ScrollView(.horizontal) {
               LazyHStack(spacing: 12) {
                 ForEach(data.recent) { page in
@@ -66,31 +70,42 @@ struct TodayView: View {
         }
 
         if !data.bookmarks.isEmpty {
-          Section("Bookmarks") {
+          Section(theme.title("Bookmarks")) {
             ForEach(data.bookmarks) { mark in
               NavigationLink(value: mark.kind == "folder" ? Route.folder(mark.path) : Route.page(mark.path)) {
                 Label {
                   Text(mark.title)
                 } icon: {
-                  Image(systemName: mark.kind == "folder" ? "folder.fill" : "bookmark.fill").foregroundStyle(.tint)
+                  Image(systemName: mark.kind == "folder" ? theme.icon(.folder) : theme.icon(.bookmark)).foregroundStyle(.tint)
                 }
               }
             }
           }
+          .themedRow(theme)
         }
       }
     }
     .listStyle(.insetGrouped)
     .listSectionSpacing(.compact)
-    .navigationTitle("Today")
+    .themedList(theme)
+    .navigationTitle(theme.title("Today"))
     .toolbar {
       ToolbarItem(placement: .topBarLeading) {
-        VaultMenu(settings: $settings)
+        VaultButton { nav.showVaults = true }
+      }
+      ToolbarItem(placement: .topBarTrailing) {
+        Button {
+          settings = true
+        } label: {
+          Image(systemName: "gearshape")
+        }
+        .accessibilityLabel("Settings")
       }
       ToolbarItem(placement: .topBarTrailing) {
         NewPageMenu(folder: "", templates: templates)
       }
     }
+    .fullScreenCover(isPresented: $nav.showVaults) { VaultSwitcher(closable: true) }
     .overlay { if data == nil { ProgressView() } }
     .refreshable { await engine.run("rescan") }
     .task(id: engine.revision) {
@@ -104,6 +119,7 @@ struct TodayView: View {
 /// "Jot something down": a line (or a to-do) appended to today's note.
 struct JotField: View {
   @EnvironmentObject private var engine: Engine
+  @Environment(\.theme) private var theme
   @State private var text = ""
   @State private var asTask = false
   @State private var sent = false
@@ -111,7 +127,7 @@ struct JotField: View {
 
   var body: some View {
     HStack(spacing: 12) {
-      Image(systemName: sent ? "checkmark.circle.fill" : "square.and.pencil")
+      Image(systemName: sent ? "checkmark.circle.fill" : theme.icon(.jot))
         .font(.title3)
         .foregroundStyle(.tint)
         .contentTransition(.symbolEffect(.replace))
@@ -149,13 +165,14 @@ struct JotField: View {
 }
 
 struct DailyCard: View {
+  @Environment(\.theme) private var theme
   let daily: TodayData.Daily
 
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
       HStack {
-        Label(daily.exists ? "Today’s Note" : "Start Today’s Note", systemImage: "sun.horizon.fill")
-          .font(.headline)
+        Label(theme.title(daily.exists ? "Today’s Note" : "Start Today’s Note"), systemImage: theme.icon(.daily))
+          .font(.headline.weight(theme.titleWeight == .bold ? .semibold : theme.titleWeight))
           .labelStyle(TintedIconLabel())
         Spacer()
         Image(systemName: "chevron.right")
@@ -189,6 +206,7 @@ struct TintedIconLabel: LabelStyle {
 }
 
 struct RecentCard: View {
+  @Environment(\.theme) private var theme
   let page: TodayData.Recent
 
   var body: some View {
@@ -207,8 +225,9 @@ struct RecentCard: View {
     }
     .padding(14)
     .frame(width: 168, height: 132, alignment: .topLeading)
-    .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-    .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+    .themedCard(theme)
+    .padding(.trailing, theme.inked ? 4 : 0)
+    .padding(.bottom, theme.inked ? 4 : 0)
   }
 }
 

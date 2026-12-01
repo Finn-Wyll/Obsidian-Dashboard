@@ -24,7 +24,6 @@ import "../styles/embed.css";
 import "../styles/skins/redline.css";
 import "../styles/skins/levelup.css";
 import "../styles/skins/glam.css";
-import "../styles/skins/intoplace.css";
 
 document.documentElement.classList.add("mobile", "embed");
 

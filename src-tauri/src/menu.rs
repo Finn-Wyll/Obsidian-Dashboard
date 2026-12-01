@@ -36,6 +36,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         true,
         &[
             &item(app, "new-page", "New Page", Some("CmdOrCtrl+N"))?,
+            &item(app, "new-from-template", "New Page from Template…", Some("CmdOrCtrl+Shift+N"))?,
             &item(app, "new-tab", "New Tab", Some("CmdOrCtrl+T"))?,
             &item(app, "today", "Today’s Note", Some("CmdOrCtrl+D"))?,
             &sep()?,
@@ -76,6 +77,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
             &item(app, "focus", "Focus Mode", Some("CmdOrCtrl+Shift+F"))?,
             &sep()?,
             &item(app, "tasks", "Tasks", Some("CmdOrCtrl+L"))?,
+            &item(app, "templates", "Templates", None)?,
             &item(app, "graph", "Graph", Some("CmdOrCtrl+G"))?,
             &sep()?,
             &item(app, "back", "Back", Some("CmdOrCtrl+BracketLeft"))?,

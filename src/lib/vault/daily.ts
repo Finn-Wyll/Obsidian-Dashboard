@@ -4,11 +4,12 @@ import { markdownToBlocks } from "../markdown/parse";
 import { splitFrontmatter } from "../markdown/note";
 import { dailyConfig, dailyPath, renderTemplate, templatesConfig, type TemplatesConfig } from "./periodic";
 import { useVault } from "./store";
+import { isTemplatePath, setTemplateFolder, templateFolder } from "./templateFolder";
 
 const parentOf = (p: string) => (p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : "");
 const nameOf = (p: string) => p.split("/").pop()!.replace(/\.md$/i, "");
 
-async function readJson(name: string) {
+export async function readJson(name: string) {
   const v = useVault.getState().vault;
   return v ? backend.readConfig(v.path, name).catch(() => null) : null;
 }
@@ -24,7 +25,7 @@ export async function listTemplates(): Promise<string[]> {
 }
 
 /** Finds a template the way Obsidian does: an exact path, else a page of that name. */
-function resolveTemplate(ref: string): string | null {
+export function resolveTemplate(ref: string): string | null {
   if (!ref) return null;
   const files = useVault.getState().files.filter((f) => f.kind === "file").map((f) => f.path);
   const want = ref.replace(/\.md$/i, "").toLowerCase();
@@ -79,12 +80,12 @@ export async function appendToDaily(text: string) {
 }
 
 /** New page filled from a template; the {{title}} is the new page's name. */
-export async function newPageFromTemplate(template: string, folder: string, name = "Untitled") {
+export async function newPageFromTemplate(template: string, folder: string, name = "Untitled", open = true) {
   const s = useVault.getState();
   const created = await s.createNote(folder, name, "");
   const content = await templateText(template, nameOf(created));
   await s.saveNote(created, content);
-  s.navigate({ kind: "note", path: created });
+  if (open) s.navigate({ kind: "note", path: created });
   return created;
 }
 
@@ -95,15 +96,13 @@ export async function templateBlocks(template: string, intoPath: string) {
 }
 
 /** Templates folder, kept in sync with the vault so menus can list templates without waiting. */
-let templateFolder = "Templates";
 export async function refreshTemplateConfig() {
-  templateFolder = (await getTemplatesConfig()).folder;
+  setTemplateFolder((await getTemplatesConfig()).folder);
 }
 export function templatesNow(): string[] {
-  const prefix = templateFolder.toLowerCase() + "/";
   return useVault
     .getState()
-    .files.filter((f) => f.kind === "file" && /\.md$/i.test(f.path) && f.path.toLowerCase().startsWith(prefix))
+    .files.filter((f) => f.kind === "file" && /\.md$/i.test(f.path) && isTemplatePath(f.path) && f.path !== templateFolder())
     .map((f) => f.path)
     .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
 }

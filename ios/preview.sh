@@ -42,6 +42,7 @@ shot 4-tasks -InkwellTab tasks
 shot 5-search -InkwellTab search
 shot 6-graph -InkwellTab pages -InkwellOpen graph
 shot 8-vaults -InkwellVaults YES
+shot 8b-templates -InkwellTab pages -InkwellOpen templates
 shot 9-today-redline -InkwellSkin redline
 shot 10-pages-levelup -InkwellTab pages -InkwellSkin levelup
 shot 11-vaults-glam -InkwellSkin glam -InkwellVaults YES

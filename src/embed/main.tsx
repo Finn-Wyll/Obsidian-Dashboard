@@ -21,6 +21,7 @@ import "../styles/lists.css";
 import "../styles/mobile.css";
 import "../styles/iphone.css";
 import "../styles/embed.css";
+import "../styles/templates.css";
 import "../styles/skins/redline.css";
 import "../styles/skins/levelup.css";
 import "../styles/skins/glam.css";

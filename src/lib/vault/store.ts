@@ -25,7 +25,9 @@ export type View =
   /** Search screen (phone layout). */
   | { kind: "search"; q?: string }
   /** Every to-do in the vault. */
-  | { kind: "tasks" };
+  | { kind: "tasks" }
+  /** Templates: manage them, ready-made ones, settings. */
+  | { kind: "templates" };
 
 let viewId = 1;
 

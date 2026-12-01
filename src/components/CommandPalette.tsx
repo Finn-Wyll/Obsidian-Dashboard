@@ -1,3 +1,4 @@
+import { isTemplatePath } from "../lib/vault/templateFolder";
 import { BookmarkSimple, CalendarDot, CheckCircle, ClockCounterClockwise, CornersOut, FilePdf, Hash, DownloadSimple, FolderSimpleDashed, Stamp } from "@phosphor-icons/react";
 import { isBookmarked, toggleBookmark } from "../lib/vault/bookmarks";
 import { newPageFromTemplate, openDailyNote, templateName, templatesNow } from "../lib/vault/daily";
@@ -13,6 +14,7 @@ import { splitFrontmatter } from "../lib/markdown/note";
 import { type View, useVault } from "../lib/vault/store";
 import { play } from "../lib/skins/registry";
 import { Dialog } from "./ui/Dialog";
+import { openTemplatePicker } from "./TemplatePicker";
 
 type Result = {
   key: string;
@@ -83,7 +85,7 @@ export function CommandPalette() {
         .map(([t, c]) => ({ key: `#${t}`, title: `#${t}`, sub: `${c} page${c === 1 ? "" : "s"}`, icon: <Hash size={18} />, run: () => {}, refine: `#${t}` }));
     }
     const query = q.trim().toLowerCase();
-    const all = Object.values(notes);
+    const all = Object.values(notes).filter((n) => !isTemplatePath(n.path));
     const scored = all
       .map((n) => {
         const name = n.path.split("/").pop()!.replace(/\.(md|base)$/i, "");
@@ -132,6 +134,8 @@ export function CommandPalette() {
       { key: "today", title: "Open today’s note", sub: "⌘D", icon: <CalendarDot size={18} />, run: () => void openDailyNote() },
       { key: "focus", title: "Focus mode", sub: "⌘⇧F", icon: <CornersOut size={18} />, run: toggleFocus },
       { key: "tasks", title: "Open tasks", sub: "⌘L", icon: <CheckCircle size={18} />, run: () => s.navigate({ kind: "tasks" }) },
+      { key: "templates", title: "Manage templates", icon: <Stamp size={18} />, run: () => s.navigate({ kind: "templates" }) },
+      { key: "from-template", title: "New page from template…", sub: "⇧⌘N", icon: <Stamp size={18} />, run: () => openTemplatePicker() },
       ...templatesNow().map((t) => ({
         key: `tpl-${t}`,
         title: `New page from template “${templateName(t)}”`,

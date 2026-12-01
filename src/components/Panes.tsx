@@ -25,7 +25,8 @@ import { Inspector } from "./Inspector";
 import { NotePage } from "./NotePage";
 import { PageStats } from "./PageStats";
 import { TasksView } from "./TasksView";
-import { CalendarDot, CheckCircle, FileText, Graph, House } from "@phosphor-icons/react";
+import { TemplatesView } from "./TemplatesView";
+import { CalendarDot, CheckCircle, FileText, Graph, House, Stamp } from "@phosphor-icons/react";
 
 /** A tab being dragged (the browser hides drag data until the drop). */
 let draggingTab: { pane: number; id: number } | null = null;
@@ -34,6 +35,7 @@ const PAGE_TYPE = "text/x-inkwell-path";
 function iconFor(v: View) {
   if (v.kind === "graph") return <Graph size={14} />;
   if (v.kind === "tasks") return <CheckCircle size={14} />;
+  if (v.kind === "templates") return <Stamp size={14} />;
   if (v.kind === "home") return <House size={14} />;
   if (v.kind === "note" && /^\d{4}-\d{2}-\d{2}/.test(v.path.split("/").pop() ?? "")) return <CalendarDot size={14} />;
   return <FileText size={14} />;
@@ -241,6 +243,8 @@ function PaneView({ index, showTabs }: { index: number; showTabs: boolean }) {
             <NotePage key={key} path={view.path} active={active} />
           ) : view.kind === "tasks" ? (
             <TasksView />
+          ) : view.kind === "templates" ? (
+            <TemplatesView />
           ) : (
             <Home />
           )}

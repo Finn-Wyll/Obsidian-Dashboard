@@ -9,6 +9,8 @@ import { NoteEditor } from "./editor/NoteEditor";
 import type { Editor } from "./editor/schema";
 import { PropertiesPanel } from "./Properties";
 import { BaseView } from "./BaseView";
+import { TemplateBar } from "./TemplateBar";
+import { isTemplatePath } from "../lib/vault/templateFolder";
 
 export const saveState = { listeners: new Set<(s: string) => void>(), value: "" };
 function setSaveState(s: string) {
@@ -153,6 +155,7 @@ export function NotePage({
     <div className="page" ref={pageRef}>
       {active && <FindBar root={pageRef} />}
       <Title path={path} onEnter={() => editorRef.current?.focus()} />
+      {isTemplatePath(path) && <TemplateBar editor={editorRef} />}
       <div className="page-meta">
         {parsed.frontmatterInvalid ? (
           <div className="raw-fm" title="This frontmatter is not valid YAML, so it is left untouched.">

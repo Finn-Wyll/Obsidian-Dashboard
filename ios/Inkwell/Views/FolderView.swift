@@ -74,6 +74,7 @@ struct FolderView: View {
       ToolbarItem(placement: .topBarTrailing) {
         Menu {
           Button("Import File…", systemImage: "square.and.arrow.down") { importing = true }
+          Button("Templates", systemImage: "doc.on.doc") { nav.push(.templates) }
         } label: {
           Image(systemName: "ellipsis")
         }

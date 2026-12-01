@@ -2,6 +2,7 @@ import SwiftUI
 
 @main
 struct InkwellApp: App {
+  @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
   @StateObject private var engine = Engine.shared
   @StateObject private var library = VaultLibrary.shared
   @StateObject private var nav = Navigator()
@@ -32,6 +33,7 @@ enum Route: Hashable {
   case folder(String)
   case page(String)
   case graph
+  case templates
 }
 
 /// Navigation for the four tabs; each tab keeps its own stack.
@@ -42,6 +44,36 @@ final class Navigator: ObservableObject {
   @Published var searchText = ""
   /// The vault switcher (Today's vault button).
   @Published var showVaults = false
+  /// Today's jot field should take the keyboard (the "Jot" quick action).
+  @Published var focusJot = 0
+
+  /// Runs a home-screen quick action once a vault is open.
+  func perform(_ item: UIApplicationShortcutItem) {
+    let engine = Engine.shared
+    switch item.type {
+    case "jot":
+      stacks[.today] = []
+      tab = .today
+      focusJot &+= 1
+    case "new":
+      Task {
+        if let path = try? await engine.call("createNote", ["folder": "", "name": "Untitled"], as: String.self) {
+          tab = .today
+          stacks[.today] = [.page(path)]
+        }
+      }
+    case "template":
+      guard let template = item.userInfo?["path"] as? String else { return }
+      Task {
+        if let path = try? await engine.call("newFromTemplate", ["template": template, "folder": ""], as: String.self) {
+          tab = .today
+          stacks[.today] = [.page(path)]
+        }
+      }
+    default:
+      break
+    }
+  }
   init() {
     Engine.shared.onOpen = { [weak self] path in self?.push(.page(path)) }
     Engine.shared.onSearch = { [weak self] q in
@@ -132,7 +164,7 @@ extension RootView {
     }
     if defaults.bool(forKey: "InkwellVaults") { nav.showVaults = true }
     if let open = defaults.string(forKey: "InkwellOpen") {
-      nav.push(open == "graph" ? .graph : .page(open))
+      nav.push(open == "graph" ? .graph : open == "templates" ? .templates : .page(open))
     }
   }
 }
@@ -215,7 +247,14 @@ struct MainTabs: View {
     .onAppear { position = nav.tab }
     .task(id: engine.revision) {
       dueCount = (try? await engine.call("dueCount", as: Int.self)) ?? 0
+      if let info = try? await engine.call("templatesInfo", as: TemplatesInfo.self) { QuickActions.update(templates: info.templates) }
     }
+    // Quick actions from the app icon run once the tabs are on screen.
+    .onAppear {
+      let navigator = nav
+      QuickActions.handler = { [weak navigator] item in navigator?.perform(item) }
+    }
+    .onDisappear { QuickActions.handler = nil }
   }
 
   @ViewBuilder private func root(_ tab: AppTab) -> some View {
@@ -255,6 +294,7 @@ extension View {
       case .folder(let path): FolderView(path: path).skinTabRoot()
       case .page(let path): PageView(path: path)
       case .graph: GraphScreen()
+      case .templates: TemplatesScreen().skinTabRoot()
       }
     }
   }

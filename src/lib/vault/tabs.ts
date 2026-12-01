@@ -71,6 +71,8 @@ export function tabTitle(v: View): string {
       return "Graph";
     case "tasks":
       return "Tasks";
+    case "templates":
+      return "Templates";
     case "search":
       return "Search";
     default:

@@ -1,6 +1,7 @@
 // The engine API the native iPhone app calls (window.inkwell.call). Every
 // answer is plain JSON. It runs the same vault code as the Mac app, so saving,
 // link rewriting, tasks, daily notes, templates and bookmarks behave the same.
+import { isTemplatePath } from "../lib/vault/templateFolder";
 import { create } from "zustand";
 import { countWords } from "../components/PageStats";
 import { headingsOf, scrollToHeading } from "../components/Outline";
@@ -17,6 +18,18 @@ import { listVersions, restoreVersion } from "../lib/vault/history";
 import { formatDate } from "../lib/vault/periodic";
 import { searchNotes } from "../lib/vault/search";
 import { useVault, vaultStats } from "../lib/vault/store";
+import {
+  createTemplate,
+  getTemplateSettings,
+  installStarter,
+  missingStarters,
+  PLACEHOLDERS,
+  previewFormat,
+  saveTemplateSettings,
+  STARTERS,
+  templateList,
+  type TemplateSettings,
+} from "../lib/vault/templates";
 import { bucketOf, taskLabel, toggleTaskIn, type Task } from "../lib/vault/tasks";
 
 /** The active skin's design tokens, so the native screens can wear the skin too. */
@@ -146,6 +159,7 @@ export const api: Record<string, (a: Args) => unknown> = {
     const entries = files
       .filter((f) => f.path.startsWith(prefix) && !f.path.slice(prefix.length).includes("/"))
       .filter((f) => f.kind === "folder" || VISIBLE.test(f.path))
+      .filter((f) => !isTemplatePath(f.path))
       .sort((x, y) => (x.kind === y.kind ? (x.kind === "folder" ? x.name.localeCompare(y.name) : y.mtime - x.mtime) : x.kind === "folder" ? -1 : 1))
       .map((f) => ({
         path: f.path,
@@ -169,10 +183,10 @@ export const api: Record<string, (a: Args) => unknown> = {
       .slice(0, 6)
       .map(taskJson);
     const have = new Set(files.filter((f) => f.kind === "file").map((f) => f.path));
-    const recent = useBookmarks.getState().recent.filter((p) => have.has(p) && VISIBLE.test(p) && !/\.base$/i.test(p));
+    const recent = useBookmarks.getState().recent.filter((p) => have.has(p) && VISIBLE.test(p) && !/\.base$/i.test(p) && !isTemplatePath(p));
     if (recent.length < 4)
       for (const f of [...files].filter((f) => f.kind === "file" && /\.md$/i.test(f.path)).sort((x, y) => y.mtime - x.mtime))
-        if (!recent.includes(f.path) && !f.path.toLowerCase().startsWith("templates/")) recent.push(f.path);
+        if (!recent.includes(f.path) && !isTemplatePath(f.path)) recent.push(f.path);
     return {
       date: formatDate(now, "dddd D MMMM"),
       daily: { path: dailyPath, exists: !!daily, text: daily ? contentLines(daily.content) : "", hasTemplate: templatesNow().length > 0 },
@@ -270,6 +284,36 @@ export const api: Record<string, (a: Args) => unknown> = {
     return templatesNow().map((t) => ({ path: t, name: templateName(t) }));
   },
 
+  // ------------------------------------------------------------ templates
+
+  /** Everything the Templates screen shows. */
+  async templatesInfo() {
+    const settings = await getTemplateSettings();
+    const daily = settings.dailyTemplate.toLowerCase();
+    return {
+      templates: templateList().map((t) => ({
+        ...t,
+        isDaily: !!daily && t.path.replace(/\.md$/i, "").toLowerCase().endsWith(daily),
+        symbol: STARTERS.find((x) => x.name.toLowerCase() === t.name.toLowerCase())?.symbol ?? null,
+      })),
+      starters: missingStarters().map(({ id, name, description, symbol }) => ({ id, name, description, symbol })),
+      settings,
+      placeholders: PLACEHOLDERS,
+    };
+  },
+  async installStarter(a) {
+    return installStarter(str(a, "id"));
+  },
+  async createTemplate(a) {
+    return createTemplate(str(a, "name") || "New template");
+  },
+  async saveTemplateSettings(a) {
+    return saveTemplateSettings((a.change ?? {}) as Partial<TemplateSettings>);
+  },
+  previewFormat(a) {
+    return previewFormat(str(a, "format"));
+  },
+
   // ------------------------------------------------------------ actions
 
   async createNote(a) {
@@ -279,7 +323,9 @@ export const api: Record<string, (a: Args) => unknown> = {
     return ensureDailyNote();
   },
   async newFromTemplate(a) {
-    const path = await newPageFromTemplate(str(a, "template"), str(a, "folder"));
+    // The app pushes the new page itself.
+    const name = str(a, "name") || `New ${templateName(str(a, "template")).toLowerCase()}`;
+    const path = await newPageFromTemplate(str(a, "template"), str(a, "folder"), name, false);
     return path;
   },
   async createFolder(a) {

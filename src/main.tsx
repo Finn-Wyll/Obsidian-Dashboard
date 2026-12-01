@@ -11,6 +11,7 @@ import "./styles/dashboard.css";
 import "./styles/mobile.css";
 import "./styles/iphone.css";
 import "./styles/capture.css";
+import "./styles/templates.css";
 import "./styles/skins/redline.css";
 import "./styles/skins/levelup.css";
 import "./styles/skins/glam.css";

@@ -5,6 +5,7 @@ import { printPage } from "../components/ExportMenu";
 import { toggleFocus } from "../components/PageStats";
 import { currentFolder } from "./prefs";
 import { openDailyNote } from "./vault/daily";
+import { openTemplatePicker } from "../components/TemplatePicker";
 import { useVault } from "./vault/store";
 import { closeActiveTab, cycleTab, newTab, reopenClosedTab, selectTabNumber, toggleSplit } from "./vault/tabs";
 
@@ -34,6 +35,12 @@ export function runCommand(id: string): boolean {
       return true;
     case "tasks":
       s.navigate({ kind: "tasks" });
+      return true;
+    case "templates":
+      s.navigate({ kind: "templates" });
+      return true;
+    case "new-from-template":
+      openTemplatePicker();
       return true;
     case "today":
       void openDailyNote();
@@ -106,7 +113,7 @@ export function commandForKey(e: KeyboardEvent): string | null {
   if (k === "w" && !shift) return "close-tab";
   if (k === "p") return useVault.getState().view.kind === "note" ? "print" : "palette";
   if (k === "k" || k === "o") return "palette";
-  if (k === "n") return "new-page";
+  if (k === "n") return shift ? "new-from-template" : "new-page";
   if (k === "f") return shift ? "focus" : "find";
   if (k === "l" && !shift) return "tasks";
   if (k === "d" && !shift) return "today";

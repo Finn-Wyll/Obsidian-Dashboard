@@ -1,3 +1,4 @@
+import { isTemplatePath } from "../lib/vault/templateFolder";
 import {
   Browsers,
   Columns,
@@ -52,6 +53,8 @@ function buildTree(files: { path: string; kind: "file" | "folder" }[]): TreeNode
   const sorted = [...files].sort((a, b) => a.path.split("/").length - b.path.split("/").length);
   for (const f of sorted) {
     if (f.kind === "file" && !VISIBLE.test(f.path)) continue;
+    // Templates have their own page (Templates in the sidebar), not a folder in the tree.
+    if (isTemplatePath(f.path)) continue;
     const parentPath = f.path.includes("/") ? f.path.slice(0, f.path.lastIndexOf("/")) : "";
     const parent = byPath.get(parentPath);
     if (!parent) continue;
@@ -290,6 +293,7 @@ export function Sidebar({ onHide }: { onHide: () => void }) {
   const files = useVault((s) => s.files);
   const view = useVault((s) => s.view);
   const tools = useVault((s) => s.tools);
+  // The templates folder setting can change; rebuild when the vault's files do.
   const tree = useMemo(() => buildTree(files), [files]);
   const rootDrop = useDrop((d) => d.target === "");
   const due = useDueCount();
@@ -352,6 +356,9 @@ export function Sidebar({ onHide }: { onHide: () => void }) {
       </button>
       <button className="nav-item" onClick={() => void newPage()}>
         <NotePencil size={16} /> New page <kbd>⌘N</kbd>
+      </button>
+      <button className="nav-item" aria-current={view.kind === "templates" ? "page" : undefined} onClick={() => useVault.getState().navigate({ kind: "templates" })}>
+        <Stamp size={16} /> Templates <kbd>⇧⌘N</kbd>
       </button>
 
       <QuickLists />
@@ -539,7 +546,7 @@ function QuickLists() {
   const [open, setOpen] = useState({ b: readOpen("inkwell.sb.bookmarks"), r: readOpen("inkwell.sb.recent") });
   const exists = useMemo(() => new Map(files.map((f) => [f.path, f.kind])), [files]);
   const marks = bookmarkedPaths(items).filter((p) => exists.has(p));
-  const recents = recent.filter((p) => exists.get(p) === "file" && !marks.includes(p)).slice(0, 5);
+  const recents = recent.filter((p) => exists.get(p) === "file" && !marks.includes(p) && !isTemplatePath(p)).slice(0, 5);
   const toggle = (k: "b" | "r") => {
     const next = { ...open, [k]: !open[k] };
     setOpen(next);

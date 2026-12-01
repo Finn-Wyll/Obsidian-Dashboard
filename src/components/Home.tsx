@@ -1,3 +1,4 @@
+import { isTemplatePath } from "../lib/vault/templateFolder";
 import { Graph, NotePencil } from "@phosphor-icons/react";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { splitFrontmatter } from "../lib/markdown/note";
@@ -32,7 +33,7 @@ export function Home() {
   const recent = useMemo(
     () =>
       Object.values(notes)
-        .filter((n) => /\.(md|base)$/i.test(n.path))
+        .filter((n) => /\.(md|base)$/i.test(n.path) && !isTemplatePath(n.path))
         .sort((a, b) => b.mtime - a.mtime)
         .slice(0, 12),
     [notes],

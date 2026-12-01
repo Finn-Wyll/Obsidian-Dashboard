@@ -1,3 +1,4 @@
+import { TemplatePicker, useTemplatePicker } from "./components/TemplatePicker";
 import { prefs } from "./lib/prefs";
 import { ArrowSquareOut, BookmarkSimple, CaretLeft, CaretRight, SidebarSimple, SquareHalf } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
@@ -51,7 +52,7 @@ function Toolbar({ sidebar, toggleSidebar }: { sidebar: boolean; toggleSidebar: 
       ? view.path.replace(/\.(md|base)$/i, "").split("/")
       : view.kind === "folder"
         ? view.path.split("/")
-        : [view.kind === "graph" ? "Graph" : view.kind === "tasks" ? "Tasks" : "Home"];
+        : [view.kind === "graph" ? "Graph" : view.kind === "tasks" ? "Tasks" : view.kind === "templates" ? "Templates" : "Home"];
   return (
     <header className="toolbar drag" data-tauri-drag-region>
       {!sidebar && (
@@ -105,6 +106,7 @@ export default function App() {
   const vault = useVault((s) => s.vault);
   const palette = useVault((s) => s.paletteOpen);
   const settings = useVault((s) => s.settingsOpen);
+  const templatePicker = useTemplatePicker((t) => t.open);
   const sidebar = useSidebar((x) => x.shown);
   const setSidebar = (v: boolean) => useSidebar.setState({ shown: v });
   const focus = useFocusMode((f) => f.on);
@@ -191,6 +193,7 @@ export default function App() {
         <Dashboard />
       )}
       {palette && <CommandPalette />}
+      {templatePicker && <TemplatePicker />}
       {settings && <Settings />}
       <MoveDialog />
       <HistoryDialog />

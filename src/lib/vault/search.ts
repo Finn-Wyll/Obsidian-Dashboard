@@ -1,4 +1,5 @@
 import { splitFrontmatter } from "../markdown/note";
+import { isTemplatePath } from "./templateFolder";
 import type { Note } from "./store";
 
 export type SearchHit = {
@@ -21,6 +22,7 @@ export function searchNotes(notes: Record<string, Note>, query: string, limit = 
   const q = query.trim().toLowerCase();
   const tag = q.match(/^#([^\s#]+)$/)?.[1];
   return Object.values(notes)
+    .filter((n) => !isTemplatePath(n.path))
     .filter((n) => !tag || n.tags.some((t) => t.toLowerCase() === tag || t.toLowerCase().startsWith(tag + "/")))
     .map((n) => {
       const title = n.path.split("/").pop()!.replace(/\.(md|base)$/i, "");

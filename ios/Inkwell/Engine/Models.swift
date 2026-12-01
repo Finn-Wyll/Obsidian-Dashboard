@@ -259,3 +259,38 @@ func parentOf(_ path: String) -> String {
   guard let i = path.lastIndex(of: "/") else { return "" }
   return String(path[..<i])
 }
+
+struct TemplatesInfo: Decodable {
+  struct Item: Decodable, Identifiable, Hashable {
+    let path: String
+    let name: String
+    let properties: Int
+    let sections: [String]
+    let isDaily: Bool
+    let symbol: String?
+    var id: String { path }
+    var summary: String {
+      var parts: [String] = []
+      if properties > 0 { parts.append(properties == 1 ? "1 property" : "\(properties) properties") }
+      if !sections.isEmpty { parts.append(sections.joined(separator: ", ")) }
+      return parts.isEmpty ? "Blank" : parts.joined(separator: " · ")
+    }
+  }
+  struct Starter: Decodable, Identifiable, Hashable {
+    let id: String
+    let name: String
+    let description: String
+    let symbol: String
+  }
+  struct Settings: Decodable, Equatable {
+    var folder: String
+    var dateFormat: String
+    var timeFormat: String
+    var dailyFolder: String
+    var dailyFormat: String
+    var dailyTemplate: String
+  }
+  let templates: [Item]
+  let starters: [Starter]
+  let settings: Settings
+}

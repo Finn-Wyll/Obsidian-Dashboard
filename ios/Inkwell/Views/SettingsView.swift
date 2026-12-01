@@ -4,6 +4,7 @@ import SwiftUI
 struct SettingsView: View {
   @EnvironmentObject private var engine: Engine
   @EnvironmentObject private var library: VaultLibrary
+  @EnvironmentObject private var nav: Navigator
   @Environment(\.dismiss) private var dismiss
   @Environment(\.theme) private var theme
 
@@ -59,6 +60,24 @@ struct SettingsView: View {
               Toggle("Toggles Start Closed", isOn: pref(\.toggleCollapsed, "toggleCollapsed"))
               Toggle("Spell Check", isOn: pref(\.spellcheck, "spellcheck"))
             }
+          }
+
+          Section {
+            Button {
+              dismiss()
+              nav.push(.templates)
+            } label: {
+              Label("Manage Templates", systemImage: "doc.on.doc")
+            }
+            NavigationLink {
+              TemplateSettingsView()
+            } label: {
+              Label("Template Settings", systemImage: "slider.horizontal.3")
+            }
+          } header: {
+            Text(theme.title("Templates"))
+          } footer: {
+            Text("Ready-made templates for people, places, companies, meetings and more. Long-press the app icon to start a page from one.")
           }
 
           if let vault = library.current {

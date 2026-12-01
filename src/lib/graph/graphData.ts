@@ -1,3 +1,4 @@
+import { isTemplatePath } from "../vault/templateFolder";
 import type { Note } from "../vault/store";
 import type { FileEntry } from "../backend";
 
@@ -103,7 +104,7 @@ export function buildGraph(
     if (!nodes.has(id)) nodes.set(id, { id, label, kind, degree: 0 });
     return nodes.get(id)!;
   };
-  const md = Object.values(notes).filter((n) => /\.md$/i.test(n.path));
+  const md = Object.values(notes).filter((n) => /\.md$/i.test(n.path) && !isTemplatePath(n.path));
   for (const n of md) add(n.path, "note", n.path.split("/").pop()!.replace(/\.md$/i, ""));
   const fileSet = new Set(files.map((f) => f.path));
 

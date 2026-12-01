@@ -119,6 +119,7 @@ struct TodayView: View {
 /// "Jot something down": a line (or a to-do) appended to today's note.
 struct JotField: View {
   @EnvironmentObject private var engine: Engine
+  @EnvironmentObject private var nav: Navigator
   @Environment(\.theme) private var theme
   @State private var text = ""
   @State private var asTask = false
@@ -149,6 +150,8 @@ struct JotField: View {
     }
     .padding(.vertical, 4)
     .sensoryFeedback(.success, trigger: sent) { _, now in now }
+    .onChange(of: nav.focusJot) { _, _ in focused = true }
+    .onAppear { if nav.focusJot > 0 { focused = true } }
   }
 
   private func save() {
@@ -242,25 +245,14 @@ struct NewPageMenu: View {
   let folder: String
   let templates: [TemplateItem]
   var allowFolder = false
+  @State private var picking = false
   @State private var namingFolder = false
   @State private var folderName = ""
 
   var body: some View {
     Menu {
       Button("New Page", systemImage: "doc.badge.plus") { create() }
-      if !templates.isEmpty {
-        Menu("From Template", systemImage: "doc.on.doc") {
-          ForEach(templates) { t in
-            Button(t.name) {
-              Task {
-                if let path = try? await engine.call("newFromTemplate", ["template": t.path, "folder": folder], as: String.self) {
-                  nav.push(.page(path))
-                }
-              }
-            }
-          }
-        }
-      }
+      Button("From Template…", systemImage: "doc.on.doc") { picking = true }
       if allowFolder {
         Button("New Folder", systemImage: "folder.badge.plus") {
           folderName = ""
@@ -273,6 +265,7 @@ struct NewPageMenu: View {
       create()
     }
     .accessibilityLabel("New page")
+    .sheet(isPresented: $picking) { TemplatePickerSheet(folder: folder) }
     .alert("New Folder", isPresented: $namingFolder) {
       TextField("Name", text: $folderName)
       Button("Cancel", role: .cancel) {}

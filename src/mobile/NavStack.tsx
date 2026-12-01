@@ -226,5 +226,7 @@ export function titleOf(v: View): string {
       return "Search";
     case "tasks":
       return "Tasks";
+    case "templates":
+      return "Templates";
   }
 }
